@@ -16,5 +16,8 @@
 
 namespace Atom.ECS
 {
+    /// <summary>
+    /// ECS 非托管组件标记接口。实现类型应为不包含引用字段的 struct。
+    /// </summary>
     public interface IComponent { }
 }

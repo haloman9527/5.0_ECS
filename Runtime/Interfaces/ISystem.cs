@@ -16,10 +16,15 @@
 
 namespace Atom.ECS
 {
+    /// <summary>
+    /// ECS 系统执行接口。
+    /// </summary>
     public interface ISystem
     {
+        /// <summary>是否参与系统调度。</summary>
         bool Active { get; set; }
-        
+
+        /// <summary>执行一次系统逻辑。</summary>
         void Execute();
     }
 }

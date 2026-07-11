@@ -53,13 +53,11 @@ namespace Atom.ECS.Examples
             world.SetComponent(ent, component);
             world.SetComponent(ent, component2, new B());
 
-            var container = world.GetComponents<CustomComponent>();
-
             var sw = new Stopwatch();
             sw.Start();
             for (int i = 0; i < 1000000; i++)
             {
-                ref var a = ref container.Ref<CustomComponent>(ent);
+                ref var a = ref world.RefComponent<CustomComponent>(ent);
             }
 
             sw.Stop();
@@ -69,7 +67,7 @@ namespace Atom.ECS.Examples
             sw1.Start();
             for (int i = 0; i < 1000000; i++)
             {
-                var a = container.Get<CustomComponent>(ent);
+                var a = world.GetComponent<CustomComponent>(ent);
             }
 
             sw1.Stop();
@@ -79,7 +77,7 @@ namespace Atom.ECS.Examples
             sw2.Start();
             for (int i = 0; i < 1000000; i++)
             {
-                container.TryGet<CustomComponent>(ent, out var a);
+                world.TryGetComponent<CustomComponent>(ent, out var a);
             }
 
             sw2.Stop();

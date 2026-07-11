@@ -31,13 +31,12 @@ namespace Atom.ECS
         public bool GetEntities<ComponentType0>(Allocator allocator, out NativeArray<Entity> entities) where ComponentType0 : unmanaged, IComponent
         {
             var componentType0 = typeof(ComponentType0);
-            if (!world.ExistsComponentContainer(componentType0))
+            if (!world.ExistsComponentContainer(componentType0) || world.Count<ComponentType0>() == 0)
             {
                 entities = default;
                 return false;
             }
-            var componentPool0 = world.GetComponentContainer(componentType0);
-            entities = componentPool0.GetEntities(allocator);
+            entities = world.GetEntities<ComponentType0>(allocator);
             return true;
         }
     }

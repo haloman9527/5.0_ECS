@@ -28,8 +28,6 @@ namespace Atom.ECS
         public int alignInBytes;
         public bool isZeroSize;
         public bool isManagedComponentType;
-        public int worldIdOffset;
-        public int idOffset;
 
         public Type Type => TypeManager.GetType(id);
 
@@ -46,6 +44,8 @@ namespace Atom.ECS
         public bool Equals(TypeInfo other) => id == other.id;
 
         public override bool Equals(object obj) => obj is TypeInfo && (TypeInfo)obj == this;
+
+        public override int GetHashCode() => (int)id;
     }
 
     public static class TypeInfo<TComponent> where TComponent : struct, IComponent

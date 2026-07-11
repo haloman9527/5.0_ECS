@@ -227,6 +227,7 @@ GameObject:
   m_Component:
   - component: {fileID: 208919773}
   - component: {fileID: 208919772}
+  - component: {fileID: 208919774}
   m_Layer: 0
   m_Name: Test
   m_TagString: Untagged
@@ -247,6 +248,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   entityCount: 10
+--- !u!114 &208919774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 208919771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2d7ac513d2946c7a7d938f4f0e7a8c2, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
+  entityCount: 10000
+  testFrameCount: 120
 --- !u!4 &208919773
 Transform:
   m_ObjectHideFlags: 0

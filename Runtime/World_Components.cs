@@ -1,22 +1,5 @@
-#region 注 释
-
-/***
- *
- *  Title:
- *
- *  Description:
- *
- *  Date:
- *  Version:
- *  Writer: 半只龙虾人
- *  Github: https://github.com/haloman9527
- *  Blog: https://www.haloman.net/
- *
- */
-
-#endregion
-
 using System;
+using System.Collections.Generic;
 using Unity.Collections;
 
 namespace Atom.ECS
@@ -24,252 +7,191 @@ namespace Atom.ECS
     public partial class World
     {
         public readonly ECSReferences references = new ECSReferences();
-
-        private NativeParallelHashMap<uint, ComponentsContainer> componentContainers =
-            new NativeParallelHashMap<uint, ComponentsContainer>(128, Allocator.Persistent);
-
         private IWorldOperationListener worldOperationListener;
 
-        public void SetWorldOperationListener(IWorldOperationListener worldOperationListener)
+        public void SetWorldOperationListener(IWorldOperationListener listener)
         {
-            this.worldOperationListener = worldOperationListener;
-        }
-
-        public NativeParallelHashMap<uint, ComponentsContainer> ComponentContainers => componentContainers;
-
-        private ComponentsContainer NewComponentContainer<T>(int capacity) where T : unmanaged, IComponent
-        {
-            var typeInfo = TypeManager.GetTypeInfo<T>();
-            if (!componentContainers.TryGetValue(typeInfo.id, out var container))
-            {
-                container = new ComponentsContainer(typeInfo, capacity);
-                componentContainers[typeInfo.id] = container;
-            }
-
-            return container;
-        }
-
-        private ComponentsContainer NewComponentContainer<T>() where T : unmanaged, IComponent
-        {
-            return NewComponentContainer<T>(128);
+            worldOperationListener = listener;
         }
 
         public bool ExistsComponentContainer<T>() where T : unmanaged, IComponent
         {
-            return componentContainers.ContainsKey(TypeInfo<T>.Id);
+            return componentPools.ContainsKey(TypeInfo<T>.Id);
         }
 
-        public bool ExistsComponentContainer(Type componentType)
+        public bool ExistsComponentContainer(Type type)
         {
-            return componentContainers.ContainsKey(TypeManager.GetTypeId(componentType));
+            return componentPools.ContainsKey(TypeManager.GetTypeId(type));
         }
 
-        public ComponentsContainer GetComponents<T>() where T : unmanaged, IComponent
+        public int Count<T>() where T : unmanaged, IComponent
         {
-            return componentContainers[TypeInfo<T>.Id];
+            return CountComponent(TypeInfo<T>.Id);
         }
 
-        public ComponentsContainer GetComponentContainer(Type componentType)
+        public void CopyEntities<T>(NativeList<Entity> results) where T : unmanaged, IComponent
         {
-            return componentContainers[TypeManager.GetTypeId(componentType)];
+            results.Clear();
+            GetPool(TypeInfo<T>.Id)?.CopyEntities(results);
         }
 
-        #region Has
-
-        public bool HasComponent(Entity entity, uint componentTypeId)
+        public void CopyAllEntities(NativeList<Entity> results)
         {
-            if (!componentContainers.TryGetValue(componentTypeId, out var components))
-                return false;
-            return components.Contains(entity);
+            results.Clear();
+            foreach (var pair in entities) results.Add(pair.Value);
         }
 
-        public bool HasComponent(Entity entity, Type componentType)
+        public IComponent GetComponentBoxed(Entity entity, Type type)
         {
-            if (!componentContainers.TryGetValue(TypeManager.GetTypeId(componentType), out var components))
-                return false;
-            return components.Contains(entity);
+            if (!Valid(entity)) return null;
+            var typeId = TypeManager.GetTypeId(type);
+            return GetPool(typeId)?.GetBoxed(entity);
+        }
+
+        public NativeArray<Entity> GetEntities<T>(Allocator allocator) where T : unmanaged, IComponent
+        {
+            return GetEntitiesWith(TypeInfo<T>.Id, allocator);
+        }
+
+        public bool HasComponent(Entity entity, uint typeId)
+        {
+            return Valid(entity) && componentPools.TryGetValue(typeId, out var pool) && pool.Has(entity);
+        }
+
+        public bool HasComponent(Entity entity, Type type)
+        {
+            return HasComponent(entity, TypeManager.GetTypeId(type));
         }
 
         public bool HasComponent<T>(Entity entity) where T : unmanaged, IComponent
         {
-            return HasComponent(entity, TypeCache<T>.TYPE);
+            return HasComponent(entity, TypeInfo<T>.Id);
         }
-
-        #endregion
-
-        #region Get
 
         public T GetComponent<T>(Entity entity) where T : unmanaged, IComponent
         {
-            if (!componentContainers.TryGetValue(TypeInfo<T>.Id, out var components))
-            {
-                return default;
-                // throw new Exception($"实体{entity.ToString()}没有{TypeCache<T>.TYPE}组件");
-            }
-
-            return components.Get<T>(entity);
+            return TryGetComponent(entity, out T value) ? value : default;
         }
-
         public ref T RefComponent<T>(Entity entity) where T : unmanaged, IComponent
         {
-            if (!componentContainers.TryGetValue(TypeInfo<T>.Id, out var components))
-            {
-                throw new Exception($"实体{entity.ToString()}没有{TypeCache<T>.TYPE}组件");
-            }
-
-            return ref components.Ref<T>(entity);
+            return ref GetPool<T>(false).Ref(entity);
         }
-
-        public bool TryGetComponent<T>(Entity entity, out T component) where T : unmanaged, IComponent
+        public bool TryGetComponent<T>(Entity entity, out T value) where T : unmanaged, IComponent
         {
-            if (!componentContainers.TryGetValue(TypeInfo<T>.Id, out var components))
-            {
-                component = default;
-                return false;
-            }
-
-            return components.TryGet(entity, out component);
+            if (!Valid(entity) || !componentPools.TryGetValue(TypeInfo<T>.Id, out var pool)) { value = default; return false; }
+            return ((ComponentPool<T>)pool).TryGet(entity, out value);
         }
 
-        public V GetRefValue<C, V>(Entity entity) where C : unmanaged, IManagedComponent<V> where V : class
-        {
-            return this.references.Get(TypeInfo<C>.Id, entity.id) as V;
-        }
+        public V GetRefValue<C, V>(Entity entity) where C : unmanaged, IManagedComponent<V> where V : class => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity.id) as V : null;
+        public object GetRefValue<C>(Entity entity) where C : unmanaged, IManagedComponent => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity.id) : null;
+        public V GetRefValue<C, V>(C component) where C : unmanaged, IManagedComponent<V> where V : class => component.WorldId == Id ? GetRefValue<C, V>(GetEntity(component.EntityId)) : null;
+        public object GetRefValue<C>(C component) where C : unmanaged, IManagedComponent => component.WorldId == Id ? GetRefValue<C>(GetEntity(component.EntityId)) : null;
 
-        public object GetRefValue<C>(Entity entity) where C : unmanaged, IManagedComponent
-        {
-            return this.references.Get(TypeInfo<C>.Id, entity.id);
-        }
-
-        public V GetRefValue<C, V>(C component) where C : unmanaged, IManagedComponent<V> where V : class
-        {
-            return this.references.Get(TypeInfo<C>.Id, component.EntityId) as V;
-        }
-
-        public object GetRefValue<C>(C component) where C : unmanaged, IManagedComponent
-        {
-            return this.references.Get(TypeInfo<C>.Id, component.EntityId);
-        }
-
-        #endregion
-
-        #region Set
-
-        public void SetComponent<C>(Entity entity, C component) where C : unmanaged, IComponent
-        {
-            var typeInfo = TypeInfo<C>.CachedTypeInfo;
-            if (!componentContainers.TryGetValue(typeInfo.id, out var components))
-            {
-                components = NewComponentContainer<C>();
-                components.Set(entity, ref component);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Added);
-            }
-            else if (!components.Contains(entity))
-            {
-                components.Set(entity, ref component);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Added);
-            }
-            else
-            {
-                RemoveComponent<C>(entity);
-                components.Set(entity, ref component);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Changed);
-            }
-        }
-
+        /// <summary>
+        /// 添加或覆盖非托管组件。查询期间只允许覆盖已存在的组件。
+        /// </summary>
+        public void SetComponent<C>(Entity entity, C component) where C : unmanaged, IComponent => SetComponentInternal(entity, ref component, null);
         public void SetComponent<C, V>(Entity entity, C component, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
         {
-            component.WorldId = this.Id;
-            component.EntityId = entity.id;
+            component.WorldId = Id; component.EntityId = entity.id;
+            SetComponentInternal(entity, ref component, refValue);
+        }
 
-            var typeInfo = TypeInfo<C>.CachedTypeInfo;
-            if (!componentContainers.TryGetValue(typeInfo.id, out var components))
+        /// <summary>
+        /// 执行组件写入，并同步维护托管引用及世界操作通知。
+        /// </summary>
+        private void SetComponentInternal<C>(Entity entity, ref C component, object refValue) where C : unmanaged, IComponent
+        {
+            if (!Valid(entity)) throw new ArgumentException("Entity does not belong to this world.", nameof(entity));
+            var pool = GetPool<C>(true);
+            var existed = pool.Has(entity);
+            // 新增组件会改变池的稠密数组布局；查询期间仅允许覆盖已有组件数据。
+            if (!existed && queryDepth > 0) throw new InvalidOperationException("Adding components during a query is not supported.");
+            pool.Set(entity, ref component);
+            var type = TypeInfo<C>.CachedTypeInfo;
+            if (type.isManagedComponentType) references.Set(type.id, entity.id, refValue);
+            worldOperationListener?.OnComponentOperate(this, entity, type, existed ? ComponentOpoeration.Changed : ComponentOpoeration.Added);
+        }
+
+        public void SetRefValue<C>(Entity entity, object value) where C : unmanaged, IManagedComponent
+        {
+            if (!Valid(entity) || !HasComponent<C>(entity)) throw new ArgumentException("Managed component is not attached to this entity.");
+            references.Set(TypeInfo<C>.Id, entity.id, value);
+        }
+        public void SetRefValue<C, V>(Entity entity, V value) where C : unmanaged, IManagedComponent<V> where V : class => SetRefValue<C>(entity, value);
+        public void SetRefValue<C>(C component, object value) where C : unmanaged, IManagedComponent
+        {
+            if (component.WorldId != Id) throw new ArgumentException("Managed component belongs to another world.", nameof(component));
+            SetRefValue<C>(GetEntity(component.EntityId), value);
+        }
+        public void SetRefValue<C, V>(C component, V value) where C : unmanaged, IManagedComponent<V> where V : class => SetRefValue<C>(component, value);
+
+        public void RemoveComponent(Entity entity, Type type) => RemoveComponent(entity, TypeManager.GetTypeId(type));
+        public void RemoveComponent<T>(Entity entity) where T : unmanaged, IComponent => RemoveComponent(entity, TypeInfo<T>.Id);
+        /// <summary>
+        /// 从指定组件池删除实体组件，并释放关联的托管引用。
+        /// </summary>
+        private void RemoveComponent(Entity entity, uint typeId)
+        {
+            if (!Valid(entity) || !componentPools.TryGetValue(typeId, out var pool) || !pool.Has(entity)) return;
+            // 删除同样会执行 swap-back，因此不能在遍历组件池时立即进行。
+            if (queryDepth > 0) throw new InvalidOperationException("Removing components during a query is not supported.");
+            pool.Remove(entity);
+            if (pool.TypeInfo.isManagedComponentType) references.Release(typeId, entity.id);
+            worldOperationListener?.OnComponentOperate(this, entity, pool.TypeInfo, ComponentOpoeration.Remove);
+        }
+
+        private ComponentPool<T> GetPool<T>(bool create) where T : unmanaged, IComponent
+        {
+            var id = TypeInfo<T>.Id;
+            if (componentPools.TryGetValue(id, out var pool)) return (ComponentPool<T>)pool;
+            if (!create) throw new InvalidOperationException($"Component pool {typeof(T).Name} does not exist.");
+            var typedPool = new ComponentPool<T>(TypeInfo<T>.CachedTypeInfo);
+            componentPools.Add(id, typedPool);
+            return typedPool;
+        }
+
+        internal IComponentPool GetPool(uint typeId)
+        {
+            return componentPools.TryGetValue(typeId, out var pool) ? pool : null;
+        }
+
+        internal int CountComponent(uint typeId)
+        {
+            return GetPool(typeId)?.Count ?? 0;
+        }
+
+        internal NativeArray<Entity> GetEntitiesWith(uint typeId, Allocator allocator)
+        {
+            var pool = GetPool(typeId);
+            return pool != null ? pool.GetEntities(allocator) : default;
+        }
+
+
+        public IReadOnlyList<Type> GetComponentTypes(Entity entity)
+        {
+            var result = new List<Type>();
+            GetComponentTypes(entity, result);
+            return result;
+        }
+
+        /// <summary>Writes component types into a caller-owned reusable list without allocating.</summary>
+        /// <summary>
+        /// 将实体拥有的组件类型写入调用方提供的可复用列表，避免创建列表或数组。
+        /// </summary>
+        public void GetComponentTypes(Entity entity, List<Type> result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            result.Clear();
+            if (!Valid(entity)) return;
+            foreach (var pool in componentPools.Values)
             {
-                components = NewComponentContainer<C>();
-                components.Set(entity, ref component);
-                references.Set(typeInfo.id, component.EntityId, refValue);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Added);
-            }
-            else if (!components.Contains(entity))
-            {
-                components.Set(entity, ref component);
-                references.Set(typeInfo.id, component.EntityId, refValue);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Added);
-            }
-            else
-            {
-                RemoveComponent<C>(entity);
-                components.Set(entity, ref component);
-                references.Set(typeInfo.id, component.EntityId, refValue);
-                worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Changed);
+                if (pool.Has(entity)) result.Add(pool.TypeInfo.Type);
             }
         }
-
-        public void SetRefValue<C>(Entity entity, object refValue) where C : unmanaged, IManagedComponent
-        {
-            references.Set(TypeInfo<C>.Id, entity.id, refValue);
-        }
-
-        public void SetRefValue<C, V>(Entity entity, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
-        {
-            references.Set(TypeInfo<C>.Id, entity.id, refValue);
-        }
-
-        public void SetRefValue<C>(C component, object refValue) where C : unmanaged, IManagedComponent
-        {
-            references.Set(TypeInfo<C>.Id, component.EntityId, refValue);
-        }
-
-        public void SetRefValue<C, V>(C component, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
-        {
-            references.Set(TypeInfo<C>.Id, component.EntityId, refValue);
-        }
-
-        #endregion
-
-        #region Remove
-
-        public void RemoveComponent(Entity entity, Type componentType)
-        {
-            var typeInfo = TypeManager.GetTypeInfo(componentType);
-            if (!componentContainers.TryGetValue(typeInfo.id, out var components))
-                return;
-
-            worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Remove);
-            if (typeInfo.isManagedComponentType)
-            {
-                references.Release(typeInfo.id, entity.id);
-            }
-
-            components.Del(entity);
-        }
-
-        public void RemoveComponent<T>(Entity entity) where T : unmanaged, IComponent
-        {
-            var typeInfo = TypeManager.GetTypeInfo(TypeCache<T>.TYPE);
-            if (!componentContainers.TryGetValue(typeInfo.id, out var components))
-                return;
-
-            worldOperationListener?.OnComponentOperate(this, entity, typeInfo, ComponentOpoeration.Remove);
-            if (typeInfo.isManagedComponentType)
-            {
-                references.Release(typeInfo.id, entity.id);
-            }
-
-            components.Del(entity);
-        }
-
-        #endregion
 
         private void RemoveAllComponents()
         {
-            foreach (var components in componentContainers.GetValueArray(Allocator.Temp))
-            {
-                components.Dispose();
-            }
-
-            componentContainers.Clear();
-            componentContainers.Dispose();
             references.Clear();
         }
     }

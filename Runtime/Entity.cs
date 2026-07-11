@@ -42,22 +42,29 @@ namespace Atom.ECS
 
         public static bool operator !=(in Entity lhs, in Entity rhs)
         {
-            return lhs.worldId != rhs.worldId || lhs.id != rhs.id;
+            return !(lhs == rhs);
         }
 
         public int CompareTo(Entity other)
         {
+            var worldCompare = this.worldId.CompareTo(other.worldId);
+            if (worldCompare != 0) return worldCompare;
             return this.id.CompareTo(other.id);
         }
 
         public override bool Equals(object other)
         {
-            return Equals((Entity)other);
+            return other is Entity entity && Equals(entity);
+        }
+
+        public override int GetHashCode()
+        {
+            unchecked { return (worldId * 397) ^ (int)id; }
         }
 
         public bool Equals(Entity other)
         {
-            return this.worldId == other.worldId && this.id == other.id;
+            return this == other;
         }
 
         public override string ToString()

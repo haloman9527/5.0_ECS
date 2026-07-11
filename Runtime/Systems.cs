@@ -26,6 +26,7 @@ namespace Atom.ECS
                 if (system is Systems nestedSystems)
                     nestedSystems.Clear();
             }
+            systems.Clear();
         }
 
         public override void Execute()

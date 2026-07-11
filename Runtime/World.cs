@@ -27,7 +27,13 @@ namespace Atom.ECS
 
         private static readonly List<World> s_AllWorlds = new List<World>();
 
-        public static World DefaultWorld => s_AllWorlds[0];
+        public static World DefaultWorld
+        {
+            get
+            {
+                return s_AllWorlds.Find(world => world != null);
+            }
+        }
 
         public static IReadOnlyList<World> AllWorlds => s_AllWorlds;
 
@@ -43,12 +49,9 @@ namespace Atom.ECS
 
         public static void DisposeAllWorld()
         {
-            while (s_AllWorlds.Count > 0)
-            {
-                s_AllWorlds[0].Dispose();
-            }
-
-            s_AllWorlds.Clear();
+            var worlds = s_AllWorlds.FindAll(world => world != null);
+            foreach (var world in worlds)
+                world.Dispose();
         }
 
         #endregion
@@ -56,23 +59,23 @@ namespace Atom.ECS
         public int Id { get; private set; }
         public Entity Singleton { get; private set; }
 
-        public bool IsDisposed => Id <= 0;
+        public bool IsDisposed
+        {
+            get
+            {
+                return Id <= 0;
+            }
+        }
+
+        public QueryBuilder Query()
+        {
+            return new QueryBuilder(this);
+        }
 
         public World()
         {
             lock (s_AllWorlds)
             {
-                for (int i = 0; i < s_AllWorlds.Count; i++)
-                {
-                    if (s_AllWorlds[i] == null)
-                    {
-                        s_AllWorlds[i] = this;
-                        this.Id = i + 1;
-                        this.Singleton = this.CreateEntity();
-                        return;
-                    }
-                }
-
                 s_AllWorlds.Add(this);
                 this.Id = s_AllWorlds.Count;
                 this.Singleton = this.CreateEntity();
@@ -81,11 +84,16 @@ namespace Atom.ECS
 
         public virtual void Dispose()
         {
-            s_AllWorlds[this.Id - 1] = null;
+            lock (s_AllWorlds)
+            {
+                if (IsDisposed)
+                    return;
+                s_AllWorlds[this.Id - 1] = null;
+                Id = 0;
+            }
             DisposeAllEntities();
             RemoveAllComponents();
             worldOperationListener?.OnWorldDispose(this);
-            this.Id = 0;
         }
     }
 }

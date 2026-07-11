@@ -116,26 +116,8 @@ namespace Atom.ECS
             var alignInBytes = CalculateAlignmentInChunk(componentSize);
             var isZeroSize = componentSize == 0;
             var isManagedComponentType = typeof(IManagedComponent).IsAssignableFrom(type);
-            var worldIdOffset = 0;
-            var idOffset = 0;
-
             if (isManagedComponentType)
             {
-                var worldIdField = type.GetField(nameof(ManagedComponentBridge.worldId));
-
-                if (worldIdField == null)
-                {
-                    Log.Error($"{type.FullName}需要包含int worldId字段");
-                    return;
-                }
-
-                var idField = type.GetField(nameof(ManagedComponentBridge.entityId));
-                if (idField == null)
-                {
-                    Log.Error($"{type.FullName}需要包含uint {nameof(ManagedComponentBridge.entityId)}字段");
-                    return;
-                }
-
                 var interfaces = type.GetInterfaces();
                 for (int j = 0; j < interfaces.Length; j++)
                 {
@@ -155,9 +137,6 @@ namespace Atom.ECS
 
                     break;
                 }
-
-                worldIdOffset = UnsafeUtil.GetFieldOffset(worldIdField);
-                idOffset = UnsafeUtil.GetFieldOffset(idField);
             }
 
             if (isZeroSize)
@@ -174,8 +153,6 @@ namespace Atom.ECS
                 alignInBytes = alignInBytes,
                 isZeroSize = isZeroSize,
                 isManagedComponentType = isManagedComponentType,
-                worldIdOffset = worldIdOffset,
-                idOffset = idOffset,
             };
 
 
