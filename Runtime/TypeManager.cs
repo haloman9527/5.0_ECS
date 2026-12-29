@@ -57,7 +57,13 @@ namespace Atom.ECS
         public static void Init(bool force)
         {
             // 泛型静态缓存和现有组件池共享同一份类型编号，不能重新编号。
-            if (s_Initialized) return;
+            if (s_Initialized)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (force) Log.Warning("[Atom.ECS] 类型表已固定，忽略重复的强制初始化请求。");
+#endif
+                return;
+            }
 
             s_TypeInfos = new TypeInfo[MaxTypeCount];
             s_ComponentTypeIdMap = new Dictionary<Type, uint>(MaxTypeCount);

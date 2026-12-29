@@ -14,6 +14,7 @@ namespace Atom.ECS
         private int entityCount;
         private bool flushing;
         private readonly HashSet<Entity> destroying = new HashSet<Entity>();
+        private readonly List<TypeInfo> removedTypes = new List<TypeInfo>();
 
         /// <summary>
         /// 实体索引的只读视图。实体创建与销毁必须通过 World API 执行。
@@ -74,26 +75,28 @@ namespace Atom.ECS
         private void DestroyEntityImmediate(Entity entity)
         {
             if (!Valid(entity) || !destroying.Add(entity)) return;
+            int start = removedTypes.Count;
             try
             {
                 worldOperationListener?.OnDestroyEntity(this, entity);
                 // 完成存储层移除后再通知，监听器可以安全地操作其他实体或组件池。
                 var listener = worldOperationListener;
-                var removed = listener == null ? null : new List<TypeInfo>();
                 foreach (var pool in componentPools.Values)
                 {
                     if (!pool.Remove(entity)) continue;
                     if (pool.TypeInfo.isManagedComponentType) references.Release(pool.TypeInfo.id, entity.id);
-                    removed?.Add(pool.TypeInfo);
+                    if (listener != null) removedTypes.Add(pool.TypeInfo);
                 }
                 entities.Remove(entity.id);
                 entityCount--;
-                if (removed != null)
-                    foreach (var type in removed)
-                        listener.OnComponentOperate(this, entity, type, ComponentOpoeration.Remove);
+                // 嵌套销毁仅使用自己追加的区间，避免每个实体分配通知列表。
+                int end = removedTypes.Count;
+                for (int i = start; i < end; i++)
+                    listener.OnComponentOperate(this, entity, removedTypes[i], ComponentOpoeration.Remove);
             }
             finally
             {
+                removedTypes.RemoveRange(start, removedTypes.Count - start);
                 destroying.Remove(entity);
             }
         }

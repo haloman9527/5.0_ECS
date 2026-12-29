@@ -47,7 +47,7 @@ namespace Atom.ECS
                 for (var i = 0; i < driver.Count; i++)
                 {
                     var entity = driver.GetEntity(i);
-                    if (Matches(entity, all, any, none))
+                    if (Matches(entity, all, any, none, driver))
                     {
                         job.Execute(entity);
                     }
@@ -77,7 +77,7 @@ namespace Atom.ECS
             for (var i = 0; i < driver.Count; i++)
             {
                 var entity = driver.GetEntity(i);
-                if (Matches(entity, all, any, none))
+                if (Matches(entity, all, any, none, driver))
                 {
                     action(entity);
                 }
@@ -100,12 +100,12 @@ namespace Atom.ECS
         /// <summary>
         /// 判断实体是否满足 All、Any、None 三类组件条件。
         /// </summary>
-        private static bool Matches(Entity entity, IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none)
+        private static bool Matches(Entity entity, IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none, IComponentPool driver = null)
         {
             // 顺序与 DOTS 的查询语义一致：必须满足 All、排除 None、命中任一 Any。
             for (var i = 0; i < all.Count; i++)
             {
-                if (!all[i].Has(entity))
+                if (all[i] != driver && !all[i].Has(entity))
                 {
                     return false;
                 }

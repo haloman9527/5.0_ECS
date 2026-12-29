@@ -102,9 +102,11 @@ namespace Atom.ECS
             if (TypeInfo<C>.IsManagedType)
                 throw new ArgumentException($"[Atom.ECS] {typeof(C).Name} 必须使用 SetComponent(entity, component, refValue)。");
         }
+
         public void SetComponent<C, V>(Entity entity, C component, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
         {
-            component.WorldId = Id; component.EntityId = entity.id;
+            component.WorldId = Id;
+            component.EntityId = entity.id;
             SetComponentInternal(entity, ref component, refValue);
         }
 
@@ -118,7 +120,8 @@ namespace Atom.ECS
             var pool = GetPool(TypeInfo<C>.Id) as ComponentPool<C>;
             var existed = pool != null && pool.Has(entity);
             // 新增组件会改变池的稠密数组布局；查询期间仅允许覆盖已有组件数据。
-            if (!existed && queryDepth > 0) throw new InvalidOperationException("Adding components during a query is not supported.");
+            if (!existed && queryDepth > 0)
+                throw new InvalidOperationException($"[Atom.ECS] 查询期间不能为 {entity} 添加 {typeof(C).Name}，请使用命令缓冲区。");
             pool ??= GetPool<C>(true);
             pool.Set(entity, ref component);
             var type = TypeInfo<C>.CachedTypeInfo;
@@ -152,7 +155,8 @@ namespace Atom.ECS
             ThrowIfDisposed();
             if (!Valid(entity) || !componentPools.TryGetValue(typeId, out var pool) || !pool.Has(entity)) return;
             // 删除同样会执行 swap-back，因此不能在遍历组件池时立即进行。
-            if (queryDepth > 0) throw new InvalidOperationException("Removing components during a query is not supported.");
+            if (queryDepth > 0)
+                throw new InvalidOperationException($"[Atom.ECS] 查询期间不能从 {entity} 移除 {pool.TypeInfo.Type.Name}，请使用命令缓冲区。");
             pool.Remove(entity);
             if (pool.TypeInfo.isManagedComponentType) references.Release(typeId, entity.id);
             worldOperationListener?.OnComponentOperate(this, entity, pool.TypeInfo, ComponentOpoeration.Remove);
