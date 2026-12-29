@@ -4,7 +4,7 @@ using Atom.LowLevel;
 
 namespace Atom.ECS
 {
-    public static partial class TypeManager
+    public static class TypeManager
     {
         #region Const
 
@@ -42,52 +42,19 @@ namespace Atom.ECS
 
         #endregion
 
-        private static bool s_Initialized;
-        private static TypeInfo[] s_TypeInfos;
-        private static Dictionary<Type, uint> s_ComponentTypeIdMap;
-        private static Dictionary<Type, Type> s_ManagedTypeMap;
+        private static readonly TypeInfo[] s_TypeInfos = new TypeInfo[MaxTypeCount];
+        private static readonly Dictionary<Type, uint> s_ComponentTypeIdMap = new Dictionary<Type, uint>(MaxTypeCount);
+        private static readonly Dictionary<Type, Type> s_ManagedTypeMap = new Dictionary<Type, Type>();
+        private static readonly List<Type> s_Types = new List<Type>(MaxTypeCount);
+        private static readonly List<Type> s_RejectedTypes = new List<Type>();
         private static int s_TypeCount;
-        private static List<Type> s_Types;
 
+        // 静态构造保证编号只分配一次，类型表不持有任何 World 的日志实例。
         static TypeManager()
         {
-            Init(true);
-        }
-
-        public static void Init(bool force)
-        {
-            // 泛型静态缓存和现有组件池共享同一份类型编号，不能重新编号。
-            if (s_Initialized)
-            {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (force) Log.Warning("[Atom.ECS] 类型表已固定，忽略重复的强制初始化请求。");
-#endif
-                return;
-            }
-
-            s_TypeInfos = new TypeInfo[MaxTypeCount];
-            s_ComponentTypeIdMap = new Dictionary<Type, uint>(MaxTypeCount);
-            s_ManagedTypeMap = new Dictionary<Type, Type>();
-            s_Types = new List<Type>(MaxTypeCount);
-
             AddComponentType(typeof(Entity));
-            for (int i = 0; i < TypesCache.AllTypes.Count; i++)
+            foreach (var type in TypesCache.AllTypes)
             {
-                var type = (Type)null;
-                var fixedType = GetFixedTypeByIndex(s_TypeCount);
-                if (fixedType == null)
-                {
-                    type = TypesCache.AllTypes[i];
-                    var fixedIndex = GetFixedIndexByType(type);
-                    if (fixedIndex >= 0)
-                        continue;
-                }
-                else
-                {
-                    type = fixedType;
-                    i--;
-                }
-
                 if (!type.IsValueType)
                     continue;
 
@@ -99,7 +66,7 @@ namespace Atom.ECS
 
                 if (!UnsafeUtil.IsUnmanaged(type))
                 {
-                    Log.Error($"[Atom.ECS] 跳过含托管字段的组件 {type.FullName}，请使用 IManagedComponent<T>。");
+                    s_RejectedTypes.Add(type);
                     continue;
                 }
 
@@ -108,11 +75,12 @@ namespace Atom.ECS
 
                 AddComponentType(type);
             }
+        }
 
-            s_Initialized = true;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Log.Debug($"[Atom.ECS] 已注册 {s_TypeCount - 1} 种组件。");
-#endif
+        internal static void ReportRegistrationErrors(Atom.ILogger logger)
+        {
+            foreach (var type in s_RejectedTypes)
+                logger.Error($"[Atom.ECS] 跳过含托管字段的组件 {type.FullName}，请使用 IManagedComponent<T>。");
         }
 
         private static void AddComponentType(Type type)
@@ -247,19 +215,6 @@ namespace Atom.ECS
         private static bool IsPowerOfTwo(int value)
         {
             return (value & (value - 1)) == 0;
-        }
-    }
-
-    public static partial class TypeManager
-    {
-        public static Type GetFixedTypeByIndex(int index)
-        {
-            return null;
-        }
-
-        public static int GetFixedIndexByType(Type type)
-        {
-            return -1;
         }
     }
 }

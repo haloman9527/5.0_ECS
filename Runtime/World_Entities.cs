@@ -92,7 +92,7 @@ namespace Atom.ECS
                 // 嵌套销毁仅使用自己追加的区间，避免每个实体分配通知列表。
                 int end = removedTypes.Count;
                 for (int i = start; i < end; i++)
-                    listener.OnComponentOperate(this, entity, removedTypes[i], ComponentOpoeration.Remove);
+                    listener.OnComponentOperation(this, entity, removedTypes[i], ComponentOperation.Removed);
             }
             finally
             {

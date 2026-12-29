@@ -33,11 +33,11 @@ namespace Atom.ECS.Examples
 
         public override void Execute()
         {
-            filter.ForeachWithEntity((Entity e, ref CustomComponent c) => { SampleLog.Write(c.num); });
+            filter.ForeachWithEntity((Entity e, ref CustomComponent c) => { world.Logger?.Debug($"[Atom.ECS] {c.num}"); });
             
             filter.ForeachWithEntity((Entity e, ref CustomComponent2 c) =>
             {
-                SampleLog.Write(c.GetRefValue<CustomComponent2, B>()?.num);
+                world.Logger?.Debug($"[Atom.ECS] {c.GetRefValue<CustomComponent2, B>()?.num}");
             });
             
             if (Input.GetButtonDown("Jump"))

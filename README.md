@@ -16,7 +16,7 @@ public struct Name : IManagedComponent<string>
 }
 ```
 
-类型表在首次访问时建立，最多容纳 1022 种组件和 Entity。重复调用 TypeManager.Init(true) 保留原始编号。类型 ID 仅在当前运行期间有效。
+类型表在首次访问时建立，最多容纳 1022 种组件和 Entity。类型编号由静态构造函数一次分配。类型 ID 仅在当前运行期间有效。
 
 ```csharp
 using var world = new World();
@@ -43,13 +43,13 @@ commands.Playback();
 
 命令缓冲区绑定单个 World。记录 SetComponent、RemoveComponent 或 DestroyEntity，查询结束后显式 Playback()。命令按顺序执行，跳过已销毁实体。回放中断时保留已生效的改动，清空剩余命令并向上传递异常。Clear() 放弃未回放命令。可跨帧复用缓冲区，World 释放前应回放或清空。
 
-销毁通知 OnDestroyEntity 发生在移除前。销毁触发的组件移除通知在实体失效后发出。World 释放后 IsValid、HasComponent、TryGetComponent 返回 false。派生类应在释放业务资源前调用 EnsureCanDispose()。
+组件监听器实现 OnComponentOperation，操作类型为 ComponentOperation.Added、Changed 和 Removed。销毁通知 OnDestroyEntity 发生在移除前。销毁触发的组件移除通知在实体失效后发出。World 释放后 IsValid、HasComponent、TryGetComponent 返回 false。派生类应在释放业务资源前调用 EnsureCanDispose()。
 
 ## 日志与验证
 
-项目通过 Atom.Log.Logger 注册日志实现。编辑器和开发构建记录类型统计及 World 生命周期，前缀统一为 [Atom.ECS]。未配置 Logger 时示例使用 Unity Console。正常组件访问和查询不写日志。
+通过构造函数注入 Atom.ILogger，例如 `new World(logger)`。每个 World 保留自己的只读 Logger，未传入时静默运行，日志对象由调用方管理。项目入口 GameNode 从启动模块取得 ILogger 并传给 GameWorld，独立示例注入 SampleLogger。编辑器和开发构建记录组件数量和 World 生命周期，日志前缀统一为 [Atom.ECS]。组件访问和查询循环不写日志。
 
-修改 QueryGenerator 后执行 Unity 菜单 Tools/Atom/ECS/生成查询代码，提交生成的四个源码文件。Player 不依赖生成器。项目 EditMode 测试选择 AtomEcsTests，性能测试选择 AtomEcsBenchmarks。后者记录 1 万和 10 万实体的计时及当前线程托管分配。
+修改 QueryGenerator 后执行 Unity 菜单 Tools/Atom/ECS/生成查询代码，提交生成的四个源码文件。生成器按组件数量生成通用重载，运行时由 QueryBuilder 解析条件并匹配实体。Player 不依赖生成器。项目 EditMode 测试选择 AtomEcsTests，性能测试选择 AtomEcsBenchmarks。后者记录 1 万和 10 万实体的计时及当前线程托管分配。
 
 ## 本次性能基线
 

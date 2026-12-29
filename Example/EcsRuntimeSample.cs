@@ -20,10 +20,10 @@ namespace Atom.ECS.Examples
 
         private void Start()
         {
-            world = new World();
+            world = new World(new SampleLogger());
             query = new Query(world);
             CreateTestEntities();
-            SampleLog.Write($"Created {entityCount} entities.", true);
+            world.Logger.Info($"[Atom.ECS] Created {entityCount} entities.");
         }
 
         private void Update()
@@ -89,9 +89,9 @@ namespace Atom.ECS.Examples
             var isPositionValid = Mathf.Abs(position.value.x - expectedX) < 0.001f;
             var averageMilliseconds = totalElapsedTicks * 1000.0 / Stopwatch.Frequency / testFrameCount;
 
-            SampleLog.Write(
-                $"Completed. Entities={positionPoolCount}, " +
-                $"PositionValid={isPositionValid}, AverageQuery={averageMilliseconds:F4} ms/frame.", true);
+            world.Logger.Info(
+                $"[Atom.ECS] Completed. Entities={positionPoolCount}, " +
+                $"PositionValid={isPositionValid}, AverageQuery={averageMilliseconds:F4} ms/frame.");
         }
 
         /// <summary>

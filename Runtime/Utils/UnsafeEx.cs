@@ -77,7 +77,7 @@ namespace Atom.ECS
             UnsafeUtility.Free(ptr, allocator);
         }
 
-        public static void Wirte<T>(void* dest, T value) where T : unmanaged
+        public static void Write<T>(void* dest, T value) where T : unmanaged
         {
             ((T*)dest)[0] = value;
         }

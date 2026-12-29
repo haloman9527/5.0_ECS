@@ -81,24 +81,11 @@ namespace Atom.ECS
             where C1 : unmanaged, IComponent
             => ForeachWithJob<ForeachWithoutEntityJob<C0, C1>, C0, C1>(new ForeachWithoutEntityJob<C0, C1>(action));
 
-        [System.Obsolete("无实体参数的回调请使用 ForeachWithoutEntity。")]
-        public void ForeachWithEntity<C0, C1>(ForeachWithoutEntityJob<C0, C1>.JobAction action)
-            where C0 : unmanaged, IComponent
-            where C1 : unmanaged, IComponent
-            => ForeachWithoutEntity<C0, C1>(action);
-
         public void ForeachWithoutEntity<C0, C1, C2>(ForeachWithoutEntityJob<C0, C1, C2>.JobAction action)
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
             where C2 : unmanaged, IComponent
             => ForeachWithJob<ForeachWithoutEntityJob<C0, C1, C2>, C0, C1, C2>(new ForeachWithoutEntityJob<C0, C1, C2>(action));
-
-        [System.Obsolete("无实体参数的回调请使用 ForeachWithoutEntity。")]
-        public void ForeachWithEntity<C0, C1, C2>(ForeachWithoutEntityJob<C0, C1, C2>.JobAction action)
-            where C0 : unmanaged, IComponent
-            where C1 : unmanaged, IComponent
-            where C2 : unmanaged, IComponent
-            => ForeachWithoutEntity<C0, C1, C2>(action);
 
         public void ForeachWithoutEntity<C0, C1, C2, C3>(ForeachWithoutEntityJob<C0, C1, C2, C3>.JobAction action)
             where C0 : unmanaged, IComponent
@@ -106,14 +93,6 @@ namespace Atom.ECS
             where C2 : unmanaged, IComponent
             where C3 : unmanaged, IComponent
             => ForeachWithJob<ForeachWithoutEntityJob<C0, C1, C2, C3>, C0, C1, C2, C3>(new ForeachWithoutEntityJob<C0, C1, C2, C3>(action));
-
-        [System.Obsolete("无实体参数的回调请使用 ForeachWithoutEntity。")]
-        public void ForeachWithEntity<C0, C1, C2, C3>(ForeachWithoutEntityJob<C0, C1, C2, C3>.JobAction action)
-            where C0 : unmanaged, IComponent
-            where C1 : unmanaged, IComponent
-            where C2 : unmanaged, IComponent
-            where C3 : unmanaged, IComponent
-            => ForeachWithoutEntity<C0, C1, C2, C3>(action);
 
         public void ForeachWithoutEntity<C0, C1, C2, C3, C4>(ForeachWithoutEntityJob<C0, C1, C2, C3, C4>.JobAction action)
             where C0 : unmanaged, IComponent
@@ -123,15 +102,6 @@ namespace Atom.ECS
             where C4 : unmanaged, IComponent
             => ForeachWithJob<ForeachWithoutEntityJob<C0, C1, C2, C3, C4>, C0, C1, C2, C3, C4>(new ForeachWithoutEntityJob<C0, C1, C2, C3, C4>(action));
 
-        [System.Obsolete("无实体参数的回调请使用 ForeachWithoutEntity。")]
-        public void ForeachWithEntity<C0, C1, C2, C3, C4>(ForeachWithoutEntityJob<C0, C1, C2, C3, C4>.JobAction action)
-            where C0 : unmanaged, IComponent
-            where C1 : unmanaged, IComponent
-            where C2 : unmanaged, IComponent
-            where C3 : unmanaged, IComponent
-            where C4 : unmanaged, IComponent
-            => ForeachWithoutEntity<C0, C1, C2, C3, C4>(action);
-
         public void ForeachWithoutEntity<C0, C1, C2, C3, C4, C5>(ForeachWithoutEntityJob<C0, C1, C2, C3, C4, C5>.JobAction action)
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -140,15 +110,5 @@ namespace Atom.ECS
             where C4 : unmanaged, IComponent
             where C5 : unmanaged, IComponent
             => ForeachWithJob<ForeachWithoutEntityJob<C0, C1, C2, C3, C4, C5>, C0, C1, C2, C3, C4, C5>(new ForeachWithoutEntityJob<C0, C1, C2, C3, C4, C5>(action));
-
-        [System.Obsolete("无实体参数的回调请使用 ForeachWithoutEntity。")]
-        public void ForeachWithEntity<C0, C1, C2, C3, C4, C5>(ForeachWithoutEntityJob<C0, C1, C2, C3, C4, C5>.JobAction action)
-            where C0 : unmanaged, IComponent
-            where C1 : unmanaged, IComponent
-            where C2 : unmanaged, IComponent
-            where C3 : unmanaged, IComponent
-            where C4 : unmanaged, IComponent
-            where C5 : unmanaged, IComponent
-            => ForeachWithoutEntity<C0, C1, C2, C3, C4, C5>(action);
     }
 }

@@ -96,11 +96,6 @@ namespace Atom.ECS
                     methods[mode].AppendLine($@"        public void {method}{signature}
             => ForeachWithJob<{job}{args}, {types}>(new {job}{args}(action));
 ");
-                    if (!withEntity && n > 1)
-                        methods[mode].AppendLine($@"        [System.Obsolete(""无实体参数的回调请使用 ForeachWithoutEntity。"")]
-        public void ForeachWithEntity{signature}
-            => ForeachWithoutEntity{args}(action);
-");
                 }
             }
             world.AppendLine(@"        private bool TryGetPool<T>(out ComponentPool<T> pool) where T : unmanaged, IComponent

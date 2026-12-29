@@ -126,7 +126,7 @@ namespace Atom.ECS
             pool.Set(entity, ref component);
             var type = TypeInfo<C>.CachedTypeInfo;
             if (type.isManagedComponentType) references.Set(type.id, entity.id, refValue);
-            worldOperationListener?.OnComponentOperate(this, entity, type, existed ? ComponentOpoeration.Changed : ComponentOpoeration.Added);
+            worldOperationListener?.OnComponentOperation(this, entity, type, existed ? ComponentOperation.Changed : ComponentOperation.Added);
         }
 
         public void SetRefValue<C>(Entity entity, object value) where C : unmanaged, IManagedComponent
@@ -159,7 +159,7 @@ namespace Atom.ECS
                 throw new InvalidOperationException($"[Atom.ECS] 查询期间不能从 {entity} 移除 {pool.TypeInfo.Type.Name}，请使用命令缓冲区。");
             pool.Remove(entity);
             if (pool.TypeInfo.isManagedComponentType) references.Release(typeId, entity.id);
-            worldOperationListener?.OnComponentOperate(this, entity, pool.TypeInfo, ComponentOpoeration.Remove);
+            worldOperationListener?.OnComponentOperation(this, entity, pool.TypeInfo, ComponentOperation.Removed);
         }
 
         private ComponentPool<T> GetPool<T>(bool create) where T : unmanaged, IComponent

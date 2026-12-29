@@ -44,7 +44,7 @@ namespace Atom.ECS.Examples
             {
                 this.world.Dispose();
             }
-            world = new CustomWorld();
+            world = new CustomWorld(new SampleLogger());
             world.logicSystems.Add(new CustomSystem(world));
             
             var ent = world.CreateEntity();
@@ -61,7 +61,7 @@ namespace Atom.ECS.Examples
             }
 
             sw.Stop();
-            SampleLog.Write(sw.ElapsedMilliseconds, true);
+            world.Logger.Info($"[Atom.ECS] RefComponent {sw.ElapsedMilliseconds} ms");
 
             Stopwatch sw1 = new Stopwatch();
             sw1.Start();
@@ -71,7 +71,7 @@ namespace Atom.ECS.Examples
             }
 
             sw1.Stop();
-            SampleLog.Write(sw1.ElapsedMilliseconds, true);
+            world.Logger.Info($"[Atom.ECS] GetComponent {sw1.ElapsedMilliseconds} ms");
 
             Stopwatch sw2 = new Stopwatch();
             sw2.Start();
@@ -81,12 +81,14 @@ namespace Atom.ECS.Examples
             }
 
             sw2.Stop();
-            SampleLog.Write(sw2.ElapsedMilliseconds, true);
+            world.Logger.Info($"[Atom.ECS] TryGetComponent {sw2.ElapsedMilliseconds} ms");
         }
     }
 
     public class CustomWorld : World
     {
+        public CustomWorld(Atom.ILogger logger) : base(logger) { }
+
         public readonly Systems logicSystems = new Systems();
     }
 }

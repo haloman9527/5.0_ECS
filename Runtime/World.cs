@@ -72,16 +72,33 @@ namespace Atom.ECS
             return new QueryBuilder(this);
         }
 
-        public World()
+        public Atom.ILogger Logger { get; }
+
+        public World(Atom.ILogger logger = null)
         {
+            Logger = logger;
             lock (s_AllWorlds)
             {
                 s_AllWorlds.Add(this);
                 this.Id = s_AllWorlds.Count;
                 this.Singleton = this.CreateEntity();
+            }
+
+            if (Logger == null) return;
+            try
+            {
+                TypeManager.ReportRegistrationErrors(Logger);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                Log.Debug($"[Atom.ECS] 创建 World={Id}");
+                Logger.Debug($"[Atom.ECS] 创建 World={Id}，已注册 {TypeManager.GetTypeCount() - 1} 种组件。");
 #endif
+            }
+            catch
+            {
+                // 构造失败时不能调用派生类的 Dispose，直接回收已分配的容器。
+                lock (s_AllWorlds) s_AllWorlds[Id - 1] = null;
+                Id = 0;
+                DisposeAllEntities();
+                throw;
             }
         }
 
@@ -102,9 +119,11 @@ namespace Atom.ECS
             var listener = worldOperationListener;
             worldOperationListener = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Log.Debug($"[Atom.ECS] 释放 World={previousId}");
-#endif
+            try { Logger?.Debug($"[Atom.ECS] 释放 World={previousId}"); }
+            finally { listener?.OnWorldDispose(this); }
+#else
             listener?.OnWorldDispose(this);
+#endif
         }
     }
 }

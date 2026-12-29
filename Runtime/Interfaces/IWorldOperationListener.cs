@@ -1,11 +1,11 @@
 ﻿
 namespace Atom.ECS
 {
-    public enum ComponentOpoeration
+    public enum ComponentOperation
     {
         Added,
         Changed,
-        Remove,
+        Removed,
     }
     
     /// <summary>
@@ -20,7 +20,7 @@ namespace Atom.ECS
         void OnDestroyEntity(World world, Entity entity);
         
         /// <summary>组件添加、覆盖或移除时调用。</summary>
-        void OnComponentOperate(World world, Entity entity, TypeInfo componentType, ComponentOpoeration componentOpoeration);
+        void OnComponentOperation(World world, Entity entity, TypeInfo componentType, ComponentOperation operation);
 
         /// <summary>World 释放时调用。</summary>
         void OnWorldDispose(World world);
