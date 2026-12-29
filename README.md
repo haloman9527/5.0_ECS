@@ -1,5 +1,69 @@
-# 5.0_ECS
+# Atom.ECS
 
-Component中不能使用任何引用类型数据
+面向 Unity 的单线程 ECS。World 持有实体、按类型连续存储的组件池和托管引用。每个 World 自动创建一个 Singleton。系统按添加顺序执行，ForeachWithJob 在当前线程同步调用。
 
-利用Unity的Native容器实现的简易版ECS
+## 定义组件和查询
+
+```csharp
+using Atom.ECS;
+
+public struct Health : IComponent { public int Value; }
+public struct Dead : IComponent { }
+public struct Name : IManagedComponent<string>
+{
+    public int WorldId { get; set; }
+    public uint EntityId { get; set; }
+}
+```
+
+类型表在首次访问时建立，最多容纳 1022 种组件和 Entity。重复调用 TypeManager.Init(true) 保留原始编号。类型 ID 仅在当前运行期间有效。
+
+```csharp
+using var world = new World();
+var actor = world.CreateEntity();
+actor.SetComponent(new Health { Value = 1 });
+actor.SetComponent(new Name(), "Luca");
+string name = actor.GetRefValue<Name, string>();
+var query = new Query(world);
+var commands = world.CreateCommandBuffer();
+query.ForeachWithEntity((Entity e, ref Health health) =>
+{
+    if (--health.Value <= 0) commands.SetComponent(e, new Dead());
+});
+commands.Playback();
+```
+
+- 托管组件必须通过附带引用的重载写入。通过 SetRefValue 更新关联对象。移除组件、销毁实体或释放 World 会清除关联，调用方负责对象本身的资源释放。
+- 泛型查询支持 1～6 种组件。无实体回调用 ForeachWithoutEntity。动态查询用 world.Query().WithAll<Health>().Without<Dead>()，WithAny 表示任意命中。建议缓存构建器，修改条件前调用 Reset()，不要在回调内重置正在执行的构建器。
+- ref 直接指向组件池元素。同一类型的组件增删、交换删除或 World 释放后必须重新获取引用。不要跨帧缓存。
+
+## 结构变更与生命周期
+
+查询期间允许修改已有组件。直接创建实体、添加或移除组件、释放 World、回放命令会抛出异常。直接调用 DestroyEntity 会推迟到最外层查询退出，回调抛异常时也会执行。回调内需要创建实体时，先收集需要的数据，退出查询后再创建。
+
+命令缓冲区绑定单个 World。记录 SetComponent、RemoveComponent 或 DestroyEntity，查询结束后显式 Playback()。命令按顺序执行，跳过已销毁实体。回放中断时保留已生效的改动，清空剩余命令并向上传递异常。Clear() 放弃未回放命令。可跨帧复用缓冲区，World 释放前应回放或清空。
+
+销毁通知 OnDestroyEntity 发生在移除前。销毁触发的组件移除通知在实体失效后发出。World 释放后 IsValid、HasComponent、TryGetComponent 返回 false。派生类应在释放业务资源前调用 EnsureCanDispose()。
+
+## 日志与验证
+
+项目通过 Atom.Log.Logger 注册日志实现。编辑器和开发构建记录类型统计及 World 生命周期，前缀统一为 [Atom.ECS]。未配置 Logger 时示例使用 Unity Console。正常组件访问和查询不写日志。
+
+修改 QueryGenerator 后执行 Unity 菜单 Tools/Atom/ECS/生成查询代码，提交生成的四个源码文件。Player 不依赖生成器。项目 EditMode 测试选择 AtomEcsTests，性能测试选择 AtomEcsBenchmarks。后者记录 1 万和 10 万实体的计时及当前线程托管分配。
+
+## 本次性能基线
+
+Unity 6000.3.22f1，Windows 编辑器 EditMode，批处理关闭图形设备。查询预热一次后取 7 次中位数，随机增删取 3 次中位数。重建只计销毁完成后的创建循环，每组单次采样。单位为毫秒。
+
+| 操作 | 1 万优化前 | 1 万优化后 | 10 万优化前 | 10 万优化后 |
+|---|---:|---:|---:|---:|
+| 批量销毁后重建 | 75.5032 | 0.2363 | 7477.4618 | 2.4252 |
+| 单组件 | 0.0708 | 0.0699 | 0.7074 | 0.7089 |
+| 双组件，10% 命中 | 0.0372 | 0.0258 | 0.3707 | 0.2609 |
+| 双组件，全部命中 | 0.3694 | 0.2513 | 3.7469 | 2.5518 |
+| 六组件，10% 命中 | 0.1101 | 0.0964 | 1.1514 | 0.9798 |
+| 六组件，全部命中 | 1.1355 | 1.0024 | 12.1864 | 10.4054 |
+| 随机移除并添加组件 | 2.3354 | 2.2468 | 34.4423 | 34.0767 |
+| 命令记录与回放 | — | 1.1742 | — | 11.7439 |
+
+以上来自同机两次无图形基准，后续复用销毁通知列表和补充日志诊断后另行运行了带图形的回归测试。预热后各查询和命令记录与回放的当前线程托管分配均为 0 B。计数使用 GC.GetAllocatedBytesForCurrentThread，未计入原生内存、其他线程和首次初始化。实际 Player 性能需要在目标设备复测。
