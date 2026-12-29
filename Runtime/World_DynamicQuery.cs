@@ -8,7 +8,7 @@ namespace Atom.ECS
         /// <summary>
         /// 执行动态查询的回调版本。
         /// </summary>
-        internal void ForeachDynamic(IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none, Action<Entity> action)
+        internal void ForEachDynamic(IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none, Action<Entity> action)
         {
             BeginQuery();
             try
@@ -24,7 +24,7 @@ namespace Atom.ECS
         /// <summary>
         /// 执行动态查询的结构体 Job 版本，并以最小 All 组件池作为遍历源。
         /// </summary>
-        internal void ForeachDynamic<J>(J job, IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none)
+        internal void ForEachDynamic<J>(J job, IReadOnlyList<IComponentPool> all, IReadOnlyList<IComponentPool> any, IReadOnlyList<IComponentPool> none)
             where J : struct, IEntityQueryJob
         {
             BeginQuery();

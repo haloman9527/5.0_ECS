@@ -69,23 +69,23 @@ namespace Atom.ECS
         /// <summary>
         /// 执行动态查询。回调版本适合低频工具逻辑，调用方应避免捕获闭包。
         /// </summary>
-        public void Foreach(Action<Entity> action)
+        public void ForEach(Action<Entity> action)
         {
             if (action == null) throw new ArgumentNullException(nameof(action));
             if (ResolvePools())
             {
-                world.ForeachDynamic(allPools, anyPools, nonePools, action);
+                world.ForEachDynamic(allPools, anyPools, nonePools, action);
             }
         }
 
         /// <summary>
         /// 执行动态查询的无托管分配 Job 版本。
         /// </summary>
-        public void Foreach<J>(J job) where J : struct, IEntityQueryJob
+        public void ForEach<J>(J job) where J : struct, IEntityQueryJob
         {
             if (ResolvePools())
             {
-                world.ForeachDynamic(job, allPools, anyPools, nonePools);
+                world.ForEachDynamic(job, allPools, anyPools, nonePools);
             }
         }
 

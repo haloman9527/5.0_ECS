@@ -3,7 +3,7 @@ namespace Atom.ECS
 {
     public partial class World
     {
-        internal void Foreach<Job>(Job job)
+        public void ForEach<Job>(Job job)
             where Job : struct, IJob
         {
             BeginQuery();
@@ -17,7 +17,7 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0>(Job job)
+        public void ForEach<Job, C0>(Job job)
             where Job : struct, IJob<C0>
             where C0 : unmanaged, IComponent
         {
@@ -34,7 +34,21 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0, C1>(Job job)
+        public void ForEach<C0>(EntityAction<C0> action)
+            where C0 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0>, C0>(new EntityCallbackJob<C0>(action));
+        }
+
+        public void ForEach<C0>(ComponentAction<C0> action)
+            where C0 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0>, C0>(new ComponentCallbackJob<C0>(action));
+        }
+
+        public void ForEach<Job, C0, C1>(Job job)
             where Job : struct, IJob<C0, C1>
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -62,7 +76,23 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0, C1, C2>(Job job)
+        public void ForEach<C0, C1>(EntityAction<C0, C1> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0, C1>, C0, C1>(new EntityCallbackJob<C0, C1>(action));
+        }
+
+        public void ForEach<C0, C1>(ComponentAction<C0, C1> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0, C1>, C0, C1>(new ComponentCallbackJob<C0, C1>(action));
+        }
+
+        public void ForEach<Job, C0, C1, C2>(Job job)
             where Job : struct, IJob<C0, C1, C2>
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -95,7 +125,25 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0, C1, C2, C3>(Job job)
+        public void ForEach<C0, C1, C2>(EntityAction<C0, C1, C2> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0, C1, C2>, C0, C1, C2>(new EntityCallbackJob<C0, C1, C2>(action));
+        }
+
+        public void ForEach<C0, C1, C2>(ComponentAction<C0, C1, C2> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0, C1, C2>, C0, C1, C2>(new ComponentCallbackJob<C0, C1, C2>(action));
+        }
+
+        public void ForEach<Job, C0, C1, C2, C3>(Job job)
             where Job : struct, IJob<C0, C1, C2, C3>
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -133,7 +181,27 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0, C1, C2, C3, C4>(Job job)
+        public void ForEach<C0, C1, C2, C3>(EntityAction<C0, C1, C2, C3> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0, C1, C2, C3>, C0, C1, C2, C3>(new EntityCallbackJob<C0, C1, C2, C3>(action));
+        }
+
+        public void ForEach<C0, C1, C2, C3>(ComponentAction<C0, C1, C2, C3> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0, C1, C2, C3>, C0, C1, C2, C3>(new ComponentCallbackJob<C0, C1, C2, C3>(action));
+        }
+
+        public void ForEach<Job, C0, C1, C2, C3, C4>(Job job)
             where Job : struct, IJob<C0, C1, C2, C3, C4>
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -176,7 +244,29 @@ namespace Atom.ECS
             }
         }
 
-        internal void Foreach<Job, C0, C1, C2, C3, C4, C5>(Job job)
+        public void ForEach<C0, C1, C2, C3, C4>(EntityAction<C0, C1, C2, C3, C4> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+            where C4 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0, C1, C2, C3, C4>, C0, C1, C2, C3, C4>(new EntityCallbackJob<C0, C1, C2, C3, C4>(action));
+        }
+
+        public void ForEach<C0, C1, C2, C3, C4>(ComponentAction<C0, C1, C2, C3, C4> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+            where C4 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0, C1, C2, C3, C4>, C0, C1, C2, C3, C4>(new ComponentCallbackJob<C0, C1, C2, C3, C4>(action));
+        }
+
+        public void ForEach<Job, C0, C1, C2, C3, C4, C5>(Job job)
             where Job : struct, IJob<C0, C1, C2, C3, C4, C5>
             where C0 : unmanaged, IComponent
             where C1 : unmanaged, IComponent
@@ -222,6 +312,30 @@ namespace Atom.ECS
             {
                 EndQuery();
             }
+        }
+
+        public void ForEach<C0, C1, C2, C3, C4, C5>(EntityAction<C0, C1, C2, C3, C4, C5> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+            where C4 : unmanaged, IComponent
+            where C5 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<EntityCallbackJob<C0, C1, C2, C3, C4, C5>, C0, C1, C2, C3, C4, C5>(new EntityCallbackJob<C0, C1, C2, C3, C4, C5>(action));
+        }
+
+        public void ForEach<C0, C1, C2, C3, C4, C5>(ComponentAction<C0, C1, C2, C3, C4, C5> action)
+            where C0 : unmanaged, IComponent
+            where C1 : unmanaged, IComponent
+            where C2 : unmanaged, IComponent
+            where C3 : unmanaged, IComponent
+            where C4 : unmanaged, IComponent
+            where C5 : unmanaged, IComponent
+        {
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<ComponentCallbackJob<C0, C1, C2, C3, C4, C5>, C0, C1, C2, C3, C4, C5>(new ComponentCallbackJob<C0, C1, C2, C3, C4, C5>(action));
         }
 
         private bool TryGetPool<T>(out ComponentPool<T> pool) where T : unmanaged, IComponent

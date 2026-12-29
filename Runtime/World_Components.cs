@@ -118,15 +118,24 @@ namespace Atom.ECS
             ThrowIfDisposed();
             if (!Valid(entity)) throw new ArgumentException($"[Atom.ECS] {entity} 不属于 World={Id} 或已失效。", nameof(entity));
             var pool = GetPool(TypeInfo<C>.Id) as ComponentPool<C>;
-            var existed = pool != null && pool.Has(entity);
-            // 新增组件会改变池的稠密数组布局；查询期间仅允许覆盖已有组件数据。
-            if (!existed && queryDepth > 0)
-                throw new InvalidOperationException($"[Atom.ECS] 查询期间不能为 {entity} 添加 {typeof(C).Name}，请使用命令缓冲区。");
-            pool ??= GetPool<C>(true);
-            pool.Set(entity, ref component);
+            ComponentOperation operation;
+            if (pool != null && pool.TryGetIndex(entity, out int index))
+            {
+                pool.RefAt(index) = component;
+                operation = ComponentOperation.Changed;
+            }
+            else
+            {
+                // 在创建组件池前拒绝结构变更，查询失败不会遗留空池。
+                if (queryDepth > 0)
+                    throw new InvalidOperationException($"[Atom.ECS] 查询期间不能为 {entity} 添加 {typeof(C).Name}，请使用命令缓冲区。");
+                pool ??= GetPool<C>(true);
+                pool.Add(entity, ref component);
+                operation = ComponentOperation.Added;
+            }
             var type = TypeInfo<C>.CachedTypeInfo;
             if (type.isManagedComponentType) references.Set(type.id, entity.id, refValue);
-            worldOperationListener?.OnComponentOperation(this, entity, type, existed ? ComponentOperation.Changed : ComponentOperation.Added);
+            worldOperationListener?.OnComponentOperation(this, entity, type, operation);
         }
 
         public void SetRefValue<C>(Entity entity, object value) where C : unmanaged, IManagedComponent

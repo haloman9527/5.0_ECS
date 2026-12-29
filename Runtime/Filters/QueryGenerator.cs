@@ -18,9 +18,7 @@ namespace Atom.ECS
             string folder = Path.GetDirectoryName(Source());
             var world = new StringBuilder(Header + "    public partial class World\n    {\n");
             var jobs = new StringBuilder(Header);
-            var api = new StringBuilder("    public partial struct Query\n    {\n");
-            var wrappers = new[] { new StringBuilder(Header), new StringBuilder(Header) };
-            var methods = new[] { new StringBuilder(api.ToString()), new StringBuilder(api.ToString()) };
+            var callbacks = new[] { new StringBuilder(Header), new StringBuilder(Header) };
             for (int n = 0; n <= 6; n++)
             {
                 int[] ids = Enumerable.Range(0, n).ToArray();
@@ -38,10 +36,7 @@ namespace Atom.ECS
         void Execute({parameters});
     }}
 ");
-                api.AppendLine($@"        public void ForeachWithJob{generic}(Job job){bounds}
-            => world.Foreach{generic}(job);
-");
-                world.AppendLine($@"        internal void Foreach{generic}(Job job){bounds}
+                world.AppendLine($@"        public void ForEach{generic}(Job job){bounds}
         {{");
                 if (n > 0)
                 {
@@ -81,20 +76,23 @@ namespace Atom.ECS
                 for (int mode = 0; mode < 2; mode++)
                 {
                     bool withEntity = mode == 0;
-                    string job = withEntity ? "ForeachJob" : "ForeachWithoutEntityJob";
-                    string method = withEntity ? "ForeachWithEntity" : "ForeachWithoutEntity";
-                    string signature = $"{args}({job}{args}.JobAction action){native}";
+                    string job = withEntity ? "EntityCallbackJob" : "ComponentCallbackJob";
+                    string action = withEntity ? "EntityAction" : "ComponentAction";
                     string call = (withEntity ? "entity, " : "") + Join(i => $"ref c{i}");
-                    wrappers[mode].AppendLine($@"    public struct {job}{args} : IJob{args}{constraints}
+                    callbacks[mode].AppendLine($@"    public delegate void {action}{args}({(withEntity ? parameters : typed)}){native};
+
+    internal readonly struct {job}{args} : IJob{args}{native}
     {{
-        public delegate void JobAction({(withEntity ? parameters : typed)});
-        private readonly JobAction action;
-        public {job}(JobAction action) => this.action = action;
+        private readonly {action}{args} action;
+        public {job}({action}{args} action) => this.action = action;
         public void Execute({parameters}) => action({call});
     }}
 ");
-                    methods[mode].AppendLine($@"        public void {method}{signature}
-            => ForeachWithJob<{job}{args}, {types}>(new {job}{args}(action));
+                    world.AppendLine($@"        public void ForEach{args}({action}{args} action){native}
+        {{
+            if (action == null) throw new System.ArgumentNullException(nameof(action));
+            ForEach<{job}{args}, {types}>(new {job}{args}(action));
+        }}
 ");
                 }
             }
@@ -103,16 +101,16 @@ namespace Atom.ECS
             pool = GetPool(TypeInfo<T>.Id) as ComponentPool<T>;
             return pool != null;
         }");
-            Save("../World_Query.cs", world);
-            Save("Filter_ForeachWithJob.cs", jobs.Append(api));
-            Save("Filter_ForeachWithEntity.cs", wrappers[0].Append(methods[0]));
-            Save("Filter_ForeachWithoutEntity.cs", wrappers[1].Append(methods[1]));
+            Save("../World_Query.cs", world.AppendLine("    }"));
+            Save("IJob.cs", jobs);
+            Save("EntityAction.cs", callbacks[0]);
+            Save("ComponentAction.cs", callbacks[1]);
             AssetDatabase.Refresh();
 
             void Save(string name, StringBuilder content)
             {
                 string path = Path.Combine(folder, name);
-                string source = content.ToString().TrimEnd().Replace("\r\n", "\n") + "\n    }\n}\n";
+                string source = content.ToString().TrimEnd().Replace("\r\n", "\n") + "\n}\n";
                 if (!File.Exists(path) || File.ReadAllText(path).Replace("\r\n", "\n") != source)
                     File.WriteAllText(path, source, new UTF8Encoding(false));
             }

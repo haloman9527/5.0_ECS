@@ -87,17 +87,8 @@ namespace Atom.ECS
             return false;
         }
 
-        /// <summary>
-        /// 添加或覆盖实体的组件数据。新组件会追加到稠密数组末尾。
-        /// </summary>
-        public void Set(Entity entity, ref T component)
+        internal void Add(Entity entity, ref T component)
         {
-            if (TryGetIndex(entity, out var index))
-            {
-                components[index] = component;
-                return;
-            }
-
             // 稠密数组尾部追加，实体到索引的映射只在组件新增时更新。
             EnsureCapacity(components.Length + 1);
             sparse[entity.id] = components.Length;

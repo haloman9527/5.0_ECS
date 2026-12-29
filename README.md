@@ -1,6 +1,6 @@
 # Atom.ECS
 
-面向 Unity 的单线程 ECS。World 持有实体、按类型连续存储的组件池和托管引用。每个 World 自动创建一个 Singleton。系统按添加顺序执行，ForeachWithJob 在当前线程同步调用。
+面向 Unity 的单线程 ECS。World 持有实体、按类型连续存储的组件池和托管引用。每个 World 自动创建一个 Singleton。系统按添加顺序执行，World.ForEach 在当前线程同步调用。
 
 ## 定义组件和查询
 
@@ -24,9 +24,8 @@ var actor = world.CreateEntity();
 actor.SetComponent(new Health { Value = 1 });
 actor.SetComponent(new Name(), "Luca");
 string name = actor.GetRefValue<Name, string>();
-var query = new Query(world);
 var commands = world.CreateCommandBuffer();
-query.ForeachWithEntity((Entity e, ref Health health) =>
+world.ForEach((Entity e, ref Health health) =>
 {
     if (--health.Value <= 0) commands.SetComponent(e, new Dead());
 });
@@ -34,8 +33,8 @@ commands.Playback();
 ```
 
 - 托管组件必须通过附带引用的重载写入。通过 SetRefValue 更新关联对象。移除组件、销毁实体或释放 World 会清除关联，调用方负责对象本身的资源释放。
-- 泛型查询支持 1～6 种组件。无实体回调用 ForeachWithoutEntity。动态查询用 world.Query().WithAll<Health>().Without<Dead>()，WithAny 表示任意命中。建议缓存构建器，修改条件前调用 Reset()，不要在回调内重置正在执行的构建器。
-- ref 直接指向组件池元素。同一类型的组件增删、交换删除或 World 释放后必须重新获取引用。不要跨帧缓存。
+- 泛型查询支持 1～6 种组件。回调可按需携带 Entity，也可以直接传入结构体 Job，例如 `world.ForEach<MoveJob, Position, Velocity>(job)`。动态查询用 world.Query().WithAll<Health>().Without<Dead>().ForEach(action)，WithAny 表示任意命中。建议缓存构建器，修改条件前调用 Reset()，不要在回调内重置正在执行的构建器。
+- ref 直接指向组件池元素。同一类型的组件增删、交换删除或 World 释放后必须重新获取引用。不要跨帧缓存。调用事件、状态处理器或技能回调前，先取出需要的值。回调结束后重新检查实体和组件，写入前再取 ref。
 
 ## 结构变更与生命周期
 

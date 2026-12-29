@@ -12,7 +12,6 @@ namespace Atom.ECS.Examples
         [SerializeField] private int testFrameCount = 120;
 
         private World world;
-        private Query query;
         private Entity sampleEntity;
         private int executedFrameCount;
         private float elapsedTime;
@@ -21,7 +20,6 @@ namespace Atom.ECS.Examples
         private void Start()
         {
             world = new World(new SampleLogger());
-            query = new Query(world);
             CreateTestEntities();
             world.Logger.Info($"[Atom.ECS] Created {entityCount} entities.");
         }
@@ -35,7 +33,7 @@ namespace Atom.ECS.Examples
 
             var deltaTime = Time.deltaTime;
             var stopwatch = Stopwatch.StartNew();
-            query.ForeachWithJob<MoveJob, PositionComponent, VelocityComponent>(new MoveJob(deltaTime));
+            world.ForEach<MoveJob, PositionComponent, VelocityComponent>(new MoveJob(deltaTime));
             stopwatch.Stop();
 
             elapsedTime += deltaTime;
