@@ -9,7 +9,7 @@ namespace Atom.ECS
             BeginQuery();
             try
             {
-                foreach (var pair in entities) job.Execute(pair.Value);
+                foreach (var current in aliveEntities) job.Execute(current);
             }
             finally
             {
@@ -64,9 +64,9 @@ namespace Atom.ECS
                 {
                     var entity = driver.GetEntity(i);
                     int i0 = i;
-                    if (driver != p0 && !p0.TryGetIndex(entity, out i0)) continue;
+                    if (driver != p0 && !p0.TryGetLiveIndex(entity.Index, out i0)) continue;
                     int i1 = i;
-                    if (driver != p1 && !p1.TryGetIndex(entity, out i1)) continue;
+                    if (driver != p1 && !p1.TryGetLiveIndex(entity.Index, out i1)) continue;
                     job.Execute(entity, ref p0.RefAt(i0), ref p1.RefAt(i1));
                 }
             }
@@ -111,11 +111,11 @@ namespace Atom.ECS
                 {
                     var entity = driver.GetEntity(i);
                     int i0 = i;
-                    if (driver != p0 && !p0.TryGetIndex(entity, out i0)) continue;
+                    if (driver != p0 && !p0.TryGetLiveIndex(entity.Index, out i0)) continue;
                     int i1 = i;
-                    if (driver != p1 && !p1.TryGetIndex(entity, out i1)) continue;
+                    if (driver != p1 && !p1.TryGetLiveIndex(entity.Index, out i1)) continue;
                     int i2 = i;
-                    if (driver != p2 && !p2.TryGetIndex(entity, out i2)) continue;
+                    if (driver != p2 && !p2.TryGetLiveIndex(entity.Index, out i2)) continue;
                     job.Execute(entity, ref p0.RefAt(i0), ref p1.RefAt(i1), ref p2.RefAt(i2));
                 }
             }
@@ -165,13 +165,13 @@ namespace Atom.ECS
                 {
                     var entity = driver.GetEntity(i);
                     int i0 = i;
-                    if (driver != p0 && !p0.TryGetIndex(entity, out i0)) continue;
+                    if (driver != p0 && !p0.TryGetLiveIndex(entity.Index, out i0)) continue;
                     int i1 = i;
-                    if (driver != p1 && !p1.TryGetIndex(entity, out i1)) continue;
+                    if (driver != p1 && !p1.TryGetLiveIndex(entity.Index, out i1)) continue;
                     int i2 = i;
-                    if (driver != p2 && !p2.TryGetIndex(entity, out i2)) continue;
+                    if (driver != p2 && !p2.TryGetLiveIndex(entity.Index, out i2)) continue;
                     int i3 = i;
-                    if (driver != p3 && !p3.TryGetIndex(entity, out i3)) continue;
+                    if (driver != p3 && !p3.TryGetLiveIndex(entity.Index, out i3)) continue;
                     job.Execute(entity, ref p0.RefAt(i0), ref p1.RefAt(i1), ref p2.RefAt(i2), ref p3.RefAt(i3));
                 }
             }
@@ -226,15 +226,15 @@ namespace Atom.ECS
                 {
                     var entity = driver.GetEntity(i);
                     int i0 = i;
-                    if (driver != p0 && !p0.TryGetIndex(entity, out i0)) continue;
+                    if (driver != p0 && !p0.TryGetLiveIndex(entity.Index, out i0)) continue;
                     int i1 = i;
-                    if (driver != p1 && !p1.TryGetIndex(entity, out i1)) continue;
+                    if (driver != p1 && !p1.TryGetLiveIndex(entity.Index, out i1)) continue;
                     int i2 = i;
-                    if (driver != p2 && !p2.TryGetIndex(entity, out i2)) continue;
+                    if (driver != p2 && !p2.TryGetLiveIndex(entity.Index, out i2)) continue;
                     int i3 = i;
-                    if (driver != p3 && !p3.TryGetIndex(entity, out i3)) continue;
+                    if (driver != p3 && !p3.TryGetLiveIndex(entity.Index, out i3)) continue;
                     int i4 = i;
-                    if (driver != p4 && !p4.TryGetIndex(entity, out i4)) continue;
+                    if (driver != p4 && !p4.TryGetLiveIndex(entity.Index, out i4)) continue;
                     job.Execute(entity, ref p0.RefAt(i0), ref p1.RefAt(i1), ref p2.RefAt(i2), ref p3.RefAt(i3), ref p4.RefAt(i4));
                 }
             }
@@ -294,17 +294,17 @@ namespace Atom.ECS
                 {
                     var entity = driver.GetEntity(i);
                     int i0 = i;
-                    if (driver != p0 && !p0.TryGetIndex(entity, out i0)) continue;
+                    if (driver != p0 && !p0.TryGetLiveIndex(entity.Index, out i0)) continue;
                     int i1 = i;
-                    if (driver != p1 && !p1.TryGetIndex(entity, out i1)) continue;
+                    if (driver != p1 && !p1.TryGetLiveIndex(entity.Index, out i1)) continue;
                     int i2 = i;
-                    if (driver != p2 && !p2.TryGetIndex(entity, out i2)) continue;
+                    if (driver != p2 && !p2.TryGetLiveIndex(entity.Index, out i2)) continue;
                     int i3 = i;
-                    if (driver != p3 && !p3.TryGetIndex(entity, out i3)) continue;
+                    if (driver != p3 && !p3.TryGetLiveIndex(entity.Index, out i3)) continue;
                     int i4 = i;
-                    if (driver != p4 && !p4.TryGetIndex(entity, out i4)) continue;
+                    if (driver != p4 && !p4.TryGetLiveIndex(entity.Index, out i4)) continue;
                     int i5 = i;
-                    if (driver != p5 && !p5.TryGetIndex(entity, out i5)) continue;
+                    if (driver != p5 && !p5.TryGetLiveIndex(entity.Index, out i5)) continue;
                     job.Execute(entity, ref p0.RefAt(i0), ref p1.RefAt(i1), ref p2.RefAt(i2), ref p3.RefAt(i3), ref p4.RefAt(i4), ref p5.RefAt(i5));
                 }
             }

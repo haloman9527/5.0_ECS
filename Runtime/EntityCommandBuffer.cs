@@ -69,7 +69,7 @@ namespace Atom.ECS
         {
             CheckIdle();
             if (world.IsDisposed) throw new ObjectDisposedException(nameof(World));
-            if (entity.worldId != world.Id) throw new ArgumentException($"[Atom.ECS] {entity} 不属于 World={world.Id}。");
+            if (entity.WorldId != world.Id) throw new ArgumentException($"[Atom.ECS] {entity} 不属于 World={world.Id}。");
         }
 
         public void SetComponent<T>(Entity entity, T component) where T : unmanaged, IComponent

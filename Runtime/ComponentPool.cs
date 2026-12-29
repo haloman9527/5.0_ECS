@@ -31,7 +31,7 @@ namespace Atom.ECS
     {
         private NativeList<T> components;
         private NativeList<Entity> entities;
-        private NativeParallelHashMap<uint, int> sparse;
+        private NativeParallelHashMap<int, int> sparse;
 
         public TypeInfo TypeInfo { get; }
         public int Count
@@ -47,7 +47,7 @@ namespace Atom.ECS
             TypeInfo = typeInfo;
             components = new NativeList<T>(capacity, Allocator.Persistent);
             entities = new NativeList<Entity>(capacity, Allocator.Persistent);
-            sparse = new NativeParallelHashMap<uint, int>(capacity, Allocator.Persistent);
+            sparse = new NativeParallelHashMap<int, int>(capacity, Allocator.Persistent);
         }
 
         public bool Has(Entity entity)
@@ -55,13 +55,21 @@ namespace Atom.ECS
             return TryGetIndex(entity, out _);
         }
 
-        internal bool TryGetIndex(Entity entity, out int index)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetIndex(in Entity entity, out int index)
         {
-            if (!sparse.TryGetValue(entity.id, out index))
+            if (!sparse.TryGetValue(entity.Index, out index))
             {
                 return false;
             }
-            return entities[index] == entity;
+            return entities.ElementAt(index) == entity;
+        }
+
+        // 仅供同一 World 的查询使用。驱动池提供存活实体，查询结束前不能回收槽位。
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetLiveIndex(int entityIndex, out int index)
+        {
+            return sparse.TryGetValue(entityIndex, out index);
         }
 
         public ref T Ref(Entity entity)
@@ -91,7 +99,7 @@ namespace Atom.ECS
         {
             // 稠密数组尾部追加，实体到索引的映射只在组件新增时更新。
             EnsureCapacity(components.Length + 1);
-            sparse[entity.id] = components.Length;
+            sparse[entity.Index] = components.Length;
             entities.Add(entity);
             components.Add(component);
         }
@@ -111,12 +119,12 @@ namespace Atom.ECS
                 var moved = entities[last];
                 entities[index] = moved;
                 components[index] = components[last];
-                sparse[moved.id] = index;
+                sparse[moved.Index] = index;
             }
 
             components.RemoveAt(last);
             entities.RemoveAt(last);
-            sparse.Remove(entity.id);
+            sparse.Remove(entity.Index);
             return true;
         }
 

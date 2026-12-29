@@ -51,7 +51,7 @@ namespace Atom.ECS
                 world.AppendLine(@"            BeginQuery();
             try
             {");
-                if (n == 0) world.AppendLine("                foreach (var pair in entities) job.Execute(pair.Value);");
+                if (n == 0) world.AppendLine("                foreach (var current in aliveEntities) job.Execute(current);");
                 else if (n == 1) world.AppendLine(@"                for (int i = 0; i < p0.Count; i++)
                     job.Execute(p0.GetEntity(i), ref p0.RefAt(i));");
                 else
@@ -61,7 +61,7 @@ namespace Atom.ECS
                     var entity = driver.GetEntity(i);");
                     foreach (int i in ids)
                         world.AppendLine($@"                    int i{i} = i;
-                    if (driver != p{i} && !p{i}.TryGetIndex(entity, out i{i})) continue;");
+                    if (driver != p{i} && !p{i}.TryGetLiveIndex(entity.Index, out i{i})) continue;");
                     world.AppendLine("                    job.Execute(entity, " + Join(i => $"ref p{i}.RefAt(i{i})") + ");");
                     world.AppendLine("                }");
                 }

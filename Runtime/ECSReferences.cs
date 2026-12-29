@@ -20,41 +20,29 @@ using System.Collections.Generic;
 
 namespace Atom.ECS
 {
-    public class ECSReferences
+    internal sealed class ECSReferences
     {
-        private Dictionary<ulong, object> values = new Dictionary<ulong, object>();
+        private readonly Dictionary<Key, object> values = new Dictionary<Key, object>();
 
-        private ulong GetReferenceId(uint componentId, uint entityId)
+        private readonly struct Key : System.IEquatable<Key>
         {
-            return (ulong)componentId << 32 | entityId;
-        }
-        
-        public void Set(uint componentId, uint entityId, object data)
-        {
-            var referenceId = GetReferenceId(componentId, entityId);
-            values[referenceId] = data;
-        }
+            private readonly ulong identity;
+            private readonly ulong location;
 
-        public object Get(uint componentId, uint entityId)
-        {
-            var referenceId = GetReferenceId(componentId, entityId);
-            if (values.TryGetValue(referenceId, out var value))
+            internal Key(uint type, Entity owner)
             {
-                return value;
+                identity = ((ulong)type << 32) | owner.Generation;
+                location = ((ulong)(uint)owner.WorldId << 32) | (uint)owner.Index;
             }
 
-            return null;
+            public bool Equals(Key other) => identity == other.identity && location == other.location;
+            public override bool Equals(object obj) => obj is Key other && Equals(other);
+            public override int GetHashCode() => unchecked(identity.GetHashCode() * 397 ^ location.GetHashCode());
         }
 
-        public void Release(uint componentId, uint entityId)
-        {
-            var referenceId = GetReferenceId(componentId, entityId);
-            values.Remove(referenceId);
-        }
-
-        public void Clear()
-        {
-            values.Clear();
-        }
+        internal void Set(uint type, Entity owner, object value) => values[new Key(type, owner)] = value;
+        internal object Get(uint type, Entity owner) => values.TryGetValue(new Key(type, owner), out var value) ? value : null;
+        internal void Release(uint type, Entity owner) => values.Remove(new Key(type, owner));
+        internal void Clear() => values.Clear();
     }
 }

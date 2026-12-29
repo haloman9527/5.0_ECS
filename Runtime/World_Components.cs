@@ -6,7 +6,7 @@ namespace Atom.ECS
 {
     public partial class World
     {
-        public readonly ECSReferences references = new ECSReferences();
+        private readonly ECSReferences references = new ECSReferences();
         private IWorldOperationListener worldOperationListener;
 
         public void SetWorldOperationListener(IWorldOperationListener listener)
@@ -38,7 +38,7 @@ namespace Atom.ECS
         public void CopyAllEntities(NativeList<Entity> results)
         {
             results.Clear();
-            foreach (var pair in entities) results.Add(pair.Value);
+            foreach (var current in aliveEntities) results.Add(current);
         }
 
         public IComponent GetComponentBoxed(Entity entity, Type type)
@@ -83,10 +83,15 @@ namespace Atom.ECS
             return ((ComponentPool<T>)pool).TryGet(entity, out value);
         }
 
-        public V GetRefValue<C, V>(Entity entity) where C : unmanaged, IManagedComponent<V> where V : class => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity.id) as V : null;
-        public object GetRefValue<C>(Entity entity) where C : unmanaged, IManagedComponent => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity.id) : null;
-        public V GetRefValue<C, V>(C component) where C : unmanaged, IManagedComponent<V> where V : class => component.WorldId == Id ? GetRefValue<C, V>(GetEntity(component.EntityId)) : null;
-        public object GetRefValue<C>(C component) where C : unmanaged, IManagedComponent => component.WorldId == Id ? GetRefValue<C>(GetEntity(component.EntityId)) : null;
+        public object GetRefValue(Entity entity, Type componentType)
+        {
+            return Valid(entity) ? references.Get(TypeManager.GetTypeId(componentType), entity) : null;
+        }
+
+        public V GetRefValue<C, V>(Entity entity) where C : unmanaged, IManagedComponent<V> where V : class => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity) as V : null;
+        public object GetRefValue<C>(Entity entity) where C : unmanaged, IManagedComponent => Valid(entity) ? references.Get(TypeInfo<C>.Id, entity) : null;
+        public V GetRefValue<C, V>(C component) where C : unmanaged, IManagedComponent<V> where V : class => GetRefValue<C, V>(component.Owner);
+        public object GetRefValue<C>(C component) where C : unmanaged, IManagedComponent => GetRefValue<C>(component.Owner);
 
         /// <summary>
         /// 添加或覆盖非托管组件。查询期间只允许覆盖已存在的组件。
@@ -105,8 +110,7 @@ namespace Atom.ECS
 
         public void SetComponent<C, V>(Entity entity, C component, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
         {
-            component.WorldId = Id;
-            component.EntityId = entity.id;
+            component.Owner = entity;
             SetComponentInternal(entity, ref component, refValue);
         }
 
@@ -134,7 +138,7 @@ namespace Atom.ECS
                 operation = ComponentOperation.Added;
             }
             var type = TypeInfo<C>.CachedTypeInfo;
-            if (type.isManagedComponentType) references.Set(type.id, entity.id, refValue);
+            if (type.isManagedComponentType) references.Set(type.id, entity, refValue);
             worldOperationListener?.OnComponentOperation(this, entity, type, operation);
         }
 
@@ -144,13 +148,12 @@ namespace Atom.ECS
             if (!HasComponent<C>(entity)) throw new ArgumentException("Managed component is not attached to this entity.");
             if (value != null && TypeManager.GetManagedType(TypeInfo<C>.Id) is Type expected && !expected.IsInstanceOfType(value))
                 throw new ArgumentException($"[Atom.ECS] {typeof(C).Name} 需要 {expected.Name}。", nameof(value));
-            references.Set(TypeInfo<C>.Id, entity.id, value);
+            references.Set(TypeInfo<C>.Id, entity, value);
         }
         public void SetRefValue<C, V>(Entity entity, V value) where C : unmanaged, IManagedComponent<V> where V : class => SetRefValue<C>(entity, value);
         public void SetRefValue<C>(C component, object value) where C : unmanaged, IManagedComponent
         {
-            if (component.WorldId != Id) throw new ArgumentException("Managed component belongs to another world.", nameof(component));
-            SetRefValue<C>(GetEntity(component.EntityId), value);
+            SetRefValue<C>(component.Owner, value);
         }
         public void SetRefValue<C, V>(C component, V value) where C : unmanaged, IManagedComponent<V> where V : class => SetRefValue<C>(component, value);
 
@@ -167,7 +170,7 @@ namespace Atom.ECS
             if (queryDepth > 0)
                 throw new InvalidOperationException($"[Atom.ECS] 查询期间不能从 {entity} 移除 {pool.TypeInfo.Type.Name}，请使用命令缓冲区。");
             pool.Remove(entity);
-            if (pool.TypeInfo.isManagedComponentType) references.Release(typeId, entity.id);
+            if (pool.TypeInfo.isManagedComponentType) references.Release(typeId, entity);
             worldOperationListener?.OnComponentOperation(this, entity, pool.TypeInfo, ComponentOperation.Removed);
         }
 

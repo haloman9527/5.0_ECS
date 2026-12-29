@@ -11,8 +11,7 @@ public struct Health : IComponent { public int Value; }
 public struct Dead : IComponent { }
 public struct Name : IManagedComponent<string>
 {
-    public int WorldId { get; set; }
-    public uint EntityId { get; set; }
+    public Entity Owner { get; set; }
 }
 ```
 
@@ -36,6 +35,15 @@ commands.Playback();
 - 泛型查询支持 1～6 种组件。回调可按需携带 Entity，也可以直接传入结构体 Job，例如 `world.ForEach<MoveJob, Position, Velocity>(job)`。动态查询用 world.Query().WithAll<Health>().Without<Dead>().ForEach(action)，WithAny 表示任意命中。建议缓存构建器，修改条件前调用 Reset()，不要在回调内重置正在执行的构建器。
 - ref 直接指向组件池元素。同一类型的组件增删、交换删除或 World 释放后必须重新获取引用。不要跨帧缓存。调用事件、状态处理器或技能回调前，先取出需要的值。回调结束后重新检查实体和组件，写入前再取 ref。
 
+## 实体身份与回收
+
+Entity 由 WorldId、Index、Generation 组成，占 12 字节。默认值 Entity.Empty 无效。每个 World 的首个实体是 Singleton，槽位 0 有效，第一代从 1 开始。WorldId 在当前运行期不复用。
+
+- 跨帧引用、命中去重和托管组件 Owner 都保存完整 Entity。Index 仅用于定位，不能代表创建顺序。收到外部标识时先匹配 WorldId，再用 `world.TryGetEntity(index, generation, out var entity)` 精确解析。
+- 删除时将稠密数组末尾元素搬到空位，修正映射并递增代际。移除通知完成后才将槽位放回 FIFO 队列，代际达到 uint.MaxValue 后永久退役。过期句柄、延迟命令和托管组件副本均不能操作复用槽位的新实体。
+- World.Entities 是借用的只读视图，结构变更后重新获取。需持有独立快照时用 CopyAllEntities，调用方负责释放目标列表。遍历顺序不稳定。
+- 调试器支持按 Index 或 Index:Generation 搜索。控制台销毁命令需要三个参数，例如 DestroyEntity 1 5 2。实体标识仅在当前运行期有效。
+
 ## 结构变更与生命周期
 
 查询期间允许修改已有组件。直接创建实体、添加或移除组件、释放 World、回放命令会抛出异常。直接调用 DestroyEntity 会推迟到最外层查询退出，回调抛异常时也会执行。回调内需要创建实体时，先收集需要的数据，退出查询后再创建。
@@ -50,7 +58,7 @@ commands.Playback();
 
 修改 QueryGenerator 后执行 Unity 菜单 Tools/Atom/ECS/生成查询代码，提交生成的四个源码文件。生成器按组件数量生成通用重载，运行时由 QueryBuilder 解析条件并匹配实体。Player 不依赖生成器。项目 EditMode 测试选择 AtomEcsTests，性能测试选择 AtomEcsBenchmarks。后者记录 1 万和 10 万实体的计时及当前线程托管分配。
 
-## 本次性能基线
+## 代际重构前的历史性能基线
 
 Unity 6000.3.22f1，Windows 编辑器 EditMode，批处理关闭图形设备。查询预热一次后取 7 次中位数，随机增删取 3 次中位数。重建只计销毁完成后的创建循环，每组单次采样。单位为毫秒。
 
@@ -66,3 +74,24 @@ Unity 6000.3.22f1，Windows 编辑器 EditMode，批处理关闭图形设备。�
 | 命令记录与回放 | — | 1.1742 | — | 11.7439 |
 
 以上来自同机两次无图形基准，后续复用销毁通知列表和补充日志诊断后另行运行了带图形的回归测试。预热后各查询和命令记录与回放的当前线程托管分配均为 0 B。计数使用 GC.GetAllocatedBytesForCurrentThread，未计入原生内存、其他线程和首次初始化。实际 Player 性能需要在目标设备复测。
+
+## Index + Generation 性能对比
+
+Unity 6000.3.22f1，Windows 编辑器 EditMode，启用图形设备。同机对比重构前后 10 万次操作的耗时中位数，单位为毫秒。组件查询按 10 万实体全部命中计。上节历史基线的图形配置不同，请在本表内比较。
+
+| 操作 | 重构前 | 重构后 |
+|---|---:|---:|
+| 复用创建 | 2.3478 | 1.7768 |
+| 销毁 | 7.8598 | 5.6809 |
+| 有效性检查 | 1.3670 | 0.6218 |
+| 托管引用读取 | 3.4432 | 3.5670 |
+| 单组件查询 | 0.7490 | 0.7274 |
+| 双组件查询 | 2.5822 | 2.1738 |
+| 六组件查询 | 10.1307 | 7.9271 |
+| 添加组件 | 6.8736 | 5.8958 |
+| 覆盖组件 | 4.7652 | 3.7810 |
+| 命令回放 | 9.5593 | 8.2640 |
+
+本轮托管引用读取耗时增加约 3.6%。表中操作预热后当前线程的托管分配均为 0 B。回收测试累计创建并销毁 100 万个实体，同时存活的普通实体最多 1000 个，含 Singleton 的最高槽位索引为 1000。
+
+Entity 从 8 字节增至 12 字节，组件池中每个实体句柄增加 4 字节。10 万实体时，用 NativeParallelHashMap<uint, ulong> 模拟旧映射表测得约 3,212,576 B，新 World 存活时约 2,688,520 B，回收后含空闲队列约 3,109,928 B。数据取自 Profiler.GetTotalAllocatedMemoryLong 的全局分配增量，采样对象和范围不同，不能据此推断整个游戏的内存变化。Player 性能需在目标设备复测。

@@ -28,20 +28,7 @@ namespace Atom.ECS.Examples
 
     public struct CustomComponent2 : IManagedComponent<B>
     {
-        public int worldId;
-        public uint entityId;
-
-        public int WorldId
-        {
-            get => worldId;
-            set => worldId = value;
-        }
-
-        public uint EntityId
-        {
-            get => entityId;
-            set => entityId = value;
-        }
+        public Atom.ECS.Entity Owner { get; set; }
     }
 
     public class B

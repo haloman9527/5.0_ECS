@@ -54,7 +54,7 @@
 
         public static void SetRefValue<C, V>(this C component, V value) where C : unmanaged, IManagedComponent<V> where V : class
         {
-            var world = World.GetWorld(component.WorldId);
+            var world = component.Owner.World;
             if (world == null) throw new System.ObjectDisposedException(nameof(World));
 
             world.SetRefValue(component, value);
@@ -67,7 +67,7 @@
 
         public static V GetRefValue<C, V>(this C component) where C : unmanaged, IManagedComponent<V> where V : class
         {
-            var world = World.GetWorld(component.WorldId);
+            var world = component.Owner.World;
             if (world == null)
             {
                 return null;

@@ -32,11 +32,11 @@ namespace Atom.ECS
             {
                 if (all.Count == 0)
                 {
-                    foreach (var pair in entities)
+                    foreach (var current in aliveEntities)
                     {
-                        if (Matches(pair.Value, all, any, none))
+                        if (Matches(current, all, any, none))
                         {
-                            job.Execute(pair.Value);
+                            job.Execute(current);
                         }
                     }
                     return;
@@ -63,11 +63,11 @@ namespace Atom.ECS
         {
             if (all.Count == 0)
             {
-                foreach (var pair in entities)
+                foreach (var current in aliveEntities)
                 {
-                    if (Matches(pair.Value, all, any, none))
+                    if (Matches(current, all, any, none))
                     {
-                        action(pair.Value);
+                        action(current);
                     }
                 }
                 return;

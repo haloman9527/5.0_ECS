@@ -24,11 +24,7 @@ namespace Atom.ECS
     /// </summary>
     public interface IManagedComponent : IComponent
     {
-        /// <summary>所属 World 的标识。</summary>
-        int WorldId { get; set; }
-
-        /// <summary>所属 Entity 的标识。</summary>
-        uint EntityId { get; set; }
+        Entity Owner { get; set; }
     }
 
     /// <summary>
