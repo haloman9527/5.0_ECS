@@ -11,6 +11,9 @@ namespace Atom.ECS
         private readonly Dictionary<uint, IComponentPool> componentPools = new Dictionary<uint, IComponentPool>();
         private readonly List<Entity> pendingDestroy = new List<Entity>();
         private int queryDepth;
+        private int entityCount;
+        private bool flushing;
+        private readonly HashSet<Entity> destroying = new HashSet<Entity>();
 
         /// <summary>
         /// 实体索引的只读视图。实体创建与销毁必须通过 World API 执行。
@@ -19,6 +22,7 @@ namespace Atom.ECS
         {
             get
             {
+                ThrowIfDisposed();
                 return entities.AsReadOnly();
             }
         }
@@ -28,10 +32,11 @@ namespace Atom.ECS
         /// </summary>
         public Entity CreateEntity()
         {
-            ThrowIfDisposed();
-            EnsureEntityCapacity(entities.Count() + 1);
+            RequireOutsideQuery(nameof(CreateEntity));
+            EnsureEntityCapacity(entityCount + 1);
             var entity = new Entity(Id, entityIdGenerator.Next());
             entities.Add(entity.id, entity);
+            entityCount++;
             worldOperationListener?.OnCreateEntity(this, entity);
             return entity;
         }
@@ -68,30 +73,64 @@ namespace Atom.ECS
         /// </summary>
         private void DestroyEntityImmediate(Entity entity)
         {
-            if (!Valid(entity)) return;
-            worldOperationListener?.OnDestroyEntity(this, entity);
-            // 简化 ECS 不维护每个实体的组件类型表；销毁时遍历组件池数量。
-            // 组件类型数量通常远小于实体数量，因此这个取舍更易维护。
-            foreach (var pool in componentPools.Values)
+            if (!Valid(entity) || !destroying.Add(entity)) return;
+            try
             {
-                if (!pool.Remove(entity)) continue;
-                if (pool.TypeInfo.isManagedComponentType) references.Release(pool.TypeInfo.id, entity.id);
-                worldOperationListener?.OnComponentOperate(this, entity, pool.TypeInfo, ComponentOpoeration.Remove);
+                worldOperationListener?.OnDestroyEntity(this, entity);
+                // 完成存储层移除后再通知，监听器可以安全地操作其他实体或组件池。
+                var listener = worldOperationListener;
+                var removed = listener == null ? null : new List<TypeInfo>();
+                foreach (var pool in componentPools.Values)
+                {
+                    if (!pool.Remove(entity)) continue;
+                    if (pool.TypeInfo.isManagedComponentType) references.Release(pool.TypeInfo.id, entity.id);
+                    removed?.Add(pool.TypeInfo);
+                }
+                entities.Remove(entity.id);
+                entityCount--;
+                if (removed != null)
+                    foreach (var type in removed)
+                        listener.OnComponentOperate(this, entity, type, ComponentOpoeration.Remove);
             }
-            entities.Remove(entity.id);
+            finally
+            {
+                destroying.Remove(entity);
+            }
         }
 
-        private void BeginQuery() => queryDepth++;
-        /// <summary>
-        /// 结束查询嵌套范围，并在最外层查询结束后提交延迟销毁。
-        /// </summary>
+        internal void RequireOutsideQuery(string operation)
+        {
+            ThrowIfDisposed();
+            if (queryDepth != 0)
+                throw new InvalidOperationException($"[Atom.ECS] World={Id} 查询期间无法执行 {operation}。");
+        }
+
+        protected void EnsureCanDispose()
+        {
+            if (queryDepth != 0 || destroying.Count != 0)
+                throw new InvalidOperationException($"[Atom.ECS] World={Id} 查询或销毁回调期间无法释放。");
+        }
+
+        private void BeginQuery()
+        {
+            ThrowIfDisposed();
+            queryDepth++;
+        }
+
         private void EndQuery()
         {
-            if (--queryDepth != 0) return;
-
-            // 查询遍历的是稠密数组。延后销毁可防止 swap-back 改变当前迭代位置。
-            for (var i = 0; i < pendingDestroy.Count; i++) DestroyEntityImmediate(pendingDestroy[i]);
-            pendingDestroy.Clear();
+            if (--queryDepth != 0 || flushing || pendingDestroy.Count == 0) return;
+            flushing = true;
+            try
+            {
+                // 销毁回调里的新查询也可以追加待销毁实体。
+                for (int i = 0; i < pendingDestroy.Count; i++) DestroyEntityImmediate(pendingDestroy[i]);
+            }
+            finally
+            {
+                pendingDestroy.Clear();
+                flushing = false;
+            }
         }
 
         private void EnsureEntityCapacity(int required)

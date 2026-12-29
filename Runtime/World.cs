@@ -87,6 +87,7 @@ namespace Atom.ECS
 
         public virtual void Dispose()
         {
+            EnsureCanDispose();
             int previousId;
             lock (s_AllWorlds)
             {

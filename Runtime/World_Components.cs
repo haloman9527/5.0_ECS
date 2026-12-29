@@ -74,6 +74,7 @@ namespace Atom.ECS
         }
         public ref T RefComponent<T>(Entity entity) where T : unmanaged, IComponent
         {
+            ThrowIfDisposed();
             return ref GetPool<T>(false).Ref(entity);
         }
         public bool TryGetComponent<T>(Entity entity, out T value) where T : unmanaged, IComponent
@@ -112,11 +113,13 @@ namespace Atom.ECS
         /// </summary>
         private void SetComponentInternal<C>(Entity entity, ref C component, object refValue) where C : unmanaged, IComponent
         {
-            if (!Valid(entity)) throw new ArgumentException("Entity does not belong to this world.", nameof(entity));
-            var pool = GetPool<C>(true);
-            var existed = pool.Has(entity);
+            ThrowIfDisposed();
+            if (!Valid(entity)) throw new ArgumentException($"[Atom.ECS] {entity} 不属于 World={Id} 或已失效。", nameof(entity));
+            var pool = GetPool(TypeInfo<C>.Id) as ComponentPool<C>;
+            var existed = pool != null && pool.Has(entity);
             // 新增组件会改变池的稠密数组布局；查询期间仅允许覆盖已有组件数据。
             if (!existed && queryDepth > 0) throw new InvalidOperationException("Adding components during a query is not supported.");
+            pool ??= GetPool<C>(true);
             pool.Set(entity, ref component);
             var type = TypeInfo<C>.CachedTypeInfo;
             if (type.isManagedComponentType) references.Set(type.id, entity.id, refValue);
@@ -125,6 +128,7 @@ namespace Atom.ECS
 
         public void SetRefValue<C>(Entity entity, object value) where C : unmanaged, IManagedComponent
         {
+            ThrowIfDisposed();
             if (!HasComponent<C>(entity)) throw new ArgumentException("Managed component is not attached to this entity.");
             if (value != null && TypeManager.GetManagedType(TypeInfo<C>.Id) is Type expected && !expected.IsInstanceOfType(value))
                 throw new ArgumentException($"[Atom.ECS] {typeof(C).Name} 需要 {expected.Name}。", nameof(value));
@@ -145,6 +149,7 @@ namespace Atom.ECS
         /// </summary>
         private void RemoveComponent(Entity entity, uint typeId)
         {
+            ThrowIfDisposed();
             if (!Valid(entity) || !componentPools.TryGetValue(typeId, out var pool) || !pool.Has(entity)) return;
             // 删除同样会执行 swap-back，因此不能在遍历组件池时立即进行。
             if (queryDepth > 0) throw new InvalidOperationException("Removing components during a query is not supported.");
