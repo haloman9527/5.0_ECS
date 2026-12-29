@@ -23,7 +23,7 @@ namespace Atom.ECS.Examples
             world = new World();
             query = new Query(world);
             CreateTestEntities();
-            UnityEngine.Debug.Log($"[Atom.ECS Sample] Created {entityCount} entities.");
+            SampleLog.Write($"Created {entityCount} entities.", true);
         }
 
         private void Update()
@@ -89,9 +89,9 @@ namespace Atom.ECS.Examples
             var isPositionValid = Mathf.Abs(position.value.x - expectedX) < 0.001f;
             var averageMilliseconds = totalElapsedTicks * 1000.0 / Stopwatch.Frequency / testFrameCount;
 
-            UnityEngine.Debug.Log(
-                $"[Atom.ECS Sample] Completed. Entities={positionPoolCount}, " +
-                $"PositionValid={isPositionValid}, AverageQuery={averageMilliseconds:F4} ms/frame.");
+            SampleLog.Write(
+                $"Completed. Entities={positionPoolCount}, " +
+                $"PositionValid={isPositionValid}, AverageQuery={averageMilliseconds:F4} ms/frame.", true);
         }
 
         /// <summary>

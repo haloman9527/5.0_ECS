@@ -79,21 +79,31 @@ namespace Atom.ECS
                 s_AllWorlds.Add(this);
                 this.Id = s_AllWorlds.Count;
                 this.Singleton = this.CreateEntity();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Log.Debug($"[Atom.ECS] 创建 World={Id}");
+#endif
             }
         }
 
         public virtual void Dispose()
         {
+            int previousId;
             lock (s_AllWorlds)
             {
                 if (IsDisposed)
                     return;
-                s_AllWorlds[this.Id - 1] = null;
+                previousId = Id;
+                s_AllWorlds[previousId - 1] = null;
                 Id = 0;
             }
             DisposeAllEntities();
             RemoveAllComponents();
-            worldOperationListener?.OnWorldDispose(this);
+            var listener = worldOperationListener;
+            worldOperationListener = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Log.Debug($"[Atom.ECS] 释放 World={previousId}");
+#endif
+            listener?.OnWorldDispose(this);
         }
     }
 }

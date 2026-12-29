@@ -90,7 +90,17 @@ namespace Atom.ECS
         /// <summary>
         /// 添加或覆盖非托管组件。查询期间只允许覆盖已存在的组件。
         /// </summary>
-        public void SetComponent<C>(Entity entity, C component) where C : unmanaged, IComponent => SetComponentInternal(entity, ref component, null);
+        public void SetComponent<C>(Entity entity, C component) where C : unmanaged, IComponent
+        {
+            RequireValueComponent<C>();
+            SetComponentInternal(entity, ref component, null);
+        }
+
+        internal static void RequireValueComponent<C>() where C : unmanaged, IComponent
+        {
+            if (TypeInfo<C>.IsManagedType)
+                throw new ArgumentException($"[Atom.ECS] {typeof(C).Name} 必须使用 SetComponent(entity, component, refValue)。");
+        }
         public void SetComponent<C, V>(Entity entity, C component, V refValue) where C : unmanaged, IManagedComponent<V> where V : class
         {
             component.WorldId = Id; component.EntityId = entity.id;
@@ -115,7 +125,9 @@ namespace Atom.ECS
 
         public void SetRefValue<C>(Entity entity, object value) where C : unmanaged, IManagedComponent
         {
-            if (!Valid(entity) || !HasComponent<C>(entity)) throw new ArgumentException("Managed component is not attached to this entity.");
+            if (!HasComponent<C>(entity)) throw new ArgumentException("Managed component is not attached to this entity.");
+            if (value != null && TypeManager.GetManagedType(TypeInfo<C>.Id) is Type expected && !expected.IsInstanceOfType(value))
+                throw new ArgumentException($"[Atom.ECS] {typeof(C).Name} 需要 {expected.Name}。", nameof(value));
             references.Set(TypeInfo<C>.Id, entity.id, value);
         }
         public void SetRefValue<C, V>(Entity entity, V value) where C : unmanaged, IManagedComponent<V> where V : class => SetRefValue<C>(entity, value);

@@ -20,7 +20,7 @@ using System;
 
 namespace Atom.ECS
 {
-    public struct TypeInfo
+    public struct TypeInfo : IEquatable<TypeInfo>
     {
         public int index;
         public uint id;
@@ -38,9 +38,9 @@ namespace Atom.ECS
 
         public static bool operator >(TypeInfo lhs, TypeInfo rhs) => rhs < lhs;
 
-        public static bool operator ==(TypeInfo lhs, TypeInfo rhs) => lhs.index == rhs.index;
+        public static bool operator ==(TypeInfo lhs, TypeInfo rhs) => lhs.id == rhs.id;
 
-        public static bool operator !=(TypeInfo lhs, TypeInfo rhs) => lhs.index != rhs.index;
+        public static bool operator !=(TypeInfo lhs, TypeInfo rhs) => lhs.id != rhs.id;
         public bool Equals(TypeInfo other) => id == other.id;
 
         public override bool Equals(object obj) => obj is TypeInfo && (TypeInfo)obj == this;

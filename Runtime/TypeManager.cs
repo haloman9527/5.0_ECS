@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Atom.LowLevel;
 
@@ -8,12 +8,12 @@ namespace Atom.ECS
     {
         #region Const
 
-        private const int MAXIMUN_SUPPORTED_ALIGNMENT = 16;
+        private const int MaxAlignment = 16;
 
         /// <summary>
         /// 最大组件数量
         /// </summary>
-        private const int MAXIMUN_COMPONENTS = 1023;
+        public const int MaxTypeCount = 1023;
 
         /// <summary>
         /// 组件Id位数
@@ -56,13 +56,13 @@ namespace Atom.ECS
 
         public static void Init(bool force)
         {
-            if (!force && s_Initialized)
-                return;
+            // 泛型静态缓存和现有组件池共享同一份类型编号，不能重新编号。
+            if (s_Initialized) return;
 
-            s_TypeInfos = new TypeInfo[MAXIMUN_COMPONENTS];
-            s_ComponentTypeIdMap = new Dictionary<Type, uint>(MAXIMUN_COMPONENTS);
+            s_TypeInfos = new TypeInfo[MaxTypeCount];
+            s_ComponentTypeIdMap = new Dictionary<Type, uint>(MaxTypeCount);
             s_ManagedTypeMap = new Dictionary<Type, Type>();
-            s_Types = new List<Type>(MAXIMUN_COMPONENTS);
+            s_Types = new List<Type>(MaxTypeCount);
 
             AddComponentType(typeof(Entity));
             for (int i = 0; i < TypesCache.AllTypes.Count; i++)
@@ -93,7 +93,7 @@ namespace Atom.ECS
 
                 if (!UnsafeUtil.IsUnmanaged(type))
                 {
-                    Log.Error($"{type.FullName}不属于非托管类型");
+                    Log.Error($"[Atom.ECS] 跳过含托管字段的组件 {type.FullName}，请使用 IManagedComponent<T>。");
                     continue;
                 }
 
@@ -104,10 +104,15 @@ namespace Atom.ECS
             }
 
             s_Initialized = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Log.Debug($"[Atom.ECS] 已注册 {s_TypeCount - 1} 种组件。");
+#endif
         }
 
         private static void AddComponentType(Type type)
         {
+            if (s_TypeCount >= MaxTypeCount)
+                throw new InvalidOperationException($"[Atom.ECS] 类型表上限 {MaxTypeCount}（含 Entity），无法注册 {type.FullName}。");
             s_Types.Add(type);
 
             var typeIndex = s_TypeCount;
@@ -128,7 +133,7 @@ namespace Atom.ECS
                         continue;
                     }
 
-                    if (!typeof(IManagedComponent).IsAssignableFrom(interfaceType))
+                    if (!interfaceType.IsGenericType || interfaceType.GetGenericTypeDefinition() != typeof(IManagedComponent<>))
                     {
                         continue;
                     }
@@ -163,7 +168,7 @@ namespace Atom.ECS
 
         private static int CalculateAlignmentInChunk(int sizeOfTypeInBytes)
         {
-            var alignmentInBytes = MAXIMUN_SUPPORTED_ALIGNMENT;
+            var alignmentInBytes = MaxAlignment;
             if (sizeOfTypeInBytes < alignmentInBytes && IsPowerOfTwo(sizeOfTypeInBytes))
                 alignmentInBytes = sizeOfTypeInBytes;
 
@@ -215,19 +220,22 @@ namespace Atom.ECS
 
         public static TypeInfo GetTypeInfo<T>() where T : struct, IComponent
         {
-            var typeId = GetTypeId<T>();
-            return s_TypeInfos[GetTypeIndex(typeId)];
+            return GetTypeInfo(typeof(T));
         }
 
         public static TypeInfo GetTypeInfo(Type type)
         {
             var typeId = GetTypeId(type);
+            if (typeId == 0) throw new ArgumentException($"[Atom.ECS] 未注册的组件类型 {type.FullName}。", nameof(type));
             return s_TypeInfos[GetTypeIndex(typeId)];
         }
 
         public static int GetTypeIndex(uint typeId)
         {
-            return ((int)(typeId & ID_MASK)) - 1;
+            int index = (int)(typeId & ID_MASK) - 1;
+            if (index < 0 || index >= s_TypeCount || s_TypeInfos[index].id != typeId)
+                throw new ArgumentOutOfRangeException(nameof(typeId), typeId, "[Atom.ECS] 未注册的类型编号或标记不匹配。");
+            return index;
         }
 
         private static bool IsPowerOfTwo(int value)

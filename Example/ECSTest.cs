@@ -61,7 +61,7 @@ namespace Atom.ECS.Examples
             }
 
             sw.Stop();
-            UnityEngine.Debug.Log(sw.ElapsedMilliseconds);
+            SampleLog.Write(sw.ElapsedMilliseconds, true);
 
             Stopwatch sw1 = new Stopwatch();
             sw1.Start();
@@ -71,7 +71,7 @@ namespace Atom.ECS.Examples
             }
 
             sw1.Stop();
-            UnityEngine.Debug.Log(sw1.ElapsedMilliseconds);
+            SampleLog.Write(sw1.ElapsedMilliseconds, true);
 
             Stopwatch sw2 = new Stopwatch();
             sw2.Start();
@@ -81,7 +81,7 @@ namespace Atom.ECS.Examples
             }
 
             sw2.Stop();
-            UnityEngine.Debug.Log(sw2.ElapsedMilliseconds);
+            SampleLog.Write(sw2.ElapsedMilliseconds, true);
         }
     }
 
