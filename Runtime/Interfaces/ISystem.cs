@@ -2,9 +2,9 @@
 /***
  *
  *  Title:
- *  
+ *
  *  Description:
- *  
+ *
  *  Date:
  *  Version:
  *  Writer: 半只龙虾人
@@ -21,9 +21,6 @@ namespace Atom.ECS
     /// </summary>
     public interface ISystem
     {
-        /// <summary>是否参与系统调度。</summary>
-        bool Active { get; set; }
-
         /// <summary>执行一次系统逻辑。</summary>
         void Execute();
     }

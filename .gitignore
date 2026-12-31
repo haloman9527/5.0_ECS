@@ -58,3 +58,8 @@ sysinfo.txt
 # Crashlytics generated file
 crashlytics-build.properties
 
+
+!/DotNet~/**/*.csproj
+!/DotNet~/Atom.ECS.csproj
+/DotNet~/**/obj/
+/DotNet~/**/bin/

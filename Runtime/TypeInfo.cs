@@ -24,9 +24,6 @@ namespace Atom.ECS
     {
         public int index;
         public uint id;
-        public int componentSize;
-        public int alignInBytes;
-        public bool isZeroSize;
         public bool isManagedComponentType;
 
         public Type Type => TypeManager.GetType(id);
@@ -52,16 +49,12 @@ namespace Atom.ECS
     {
         public static readonly TypeInfo CachedTypeInfo;
         public static readonly uint Id;
-        public static readonly int Size;
-        public static readonly bool IsZeroSize;
         public static readonly bool IsManagedType;
 
         static TypeInfo()
         {
             CachedTypeInfo = TypeManager.GetTypeInfo<TComponent>();
             Id = CachedTypeInfo.id;
-            Size = CachedTypeInfo.componentSize;
-            IsZeroSize = CachedTypeInfo.isZeroSize;
             IsManagedType = CachedTypeInfo.isManagedComponentType;
         }
     }

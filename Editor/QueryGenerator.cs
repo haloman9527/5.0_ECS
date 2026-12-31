@@ -15,7 +15,7 @@ namespace Atom.ECS
         [MenuItem("Tools/Atom/ECS/生成查询代码")]
         public static void Generate()
         {
-            string folder = Path.GetDirectoryName(Source());
+            string folder = Path.Combine(Path.GetDirectoryName(Source()), "..", "Runtime", "Filters");
             var world = new StringBuilder(Header + "    public partial class World\n    {\n");
             var jobs = new StringBuilder(Header);
             var callbacks = new[] { new StringBuilder(Header), new StringBuilder(Header) };
@@ -51,7 +51,7 @@ namespace Atom.ECS
                 world.AppendLine(@"            BeginQuery();
             try
             {");
-                if (n == 0) world.AppendLine("                foreach (var current in aliveEntities) job.Execute(current);");
+                if (n == 0) world.AppendLine("                foreach (var current in Entities) job.Execute(current);");
                 else if (n == 1) world.AppendLine(@"                for (int i = 0; i < p0.Count; i++)
                     job.Execute(p0.GetEntity(i), ref p0.RefAt(i));");
                 else

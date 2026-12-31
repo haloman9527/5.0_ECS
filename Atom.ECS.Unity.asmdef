@@ -1,0 +1,12 @@
+{
+    "name": "Atom.ECS.Unity",
+    "references": [
+        "Atom.ECS"
+    ],
+    "includePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

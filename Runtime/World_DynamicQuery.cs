@@ -32,7 +32,7 @@ namespace Atom.ECS
             {
                 if (all.Count == 0)
                 {
-                    foreach (var current in aliveEntities)
+                    foreach (var current in Entities)
                     {
                         if (Matches(current, all, any, none))
                         {
@@ -63,7 +63,7 @@ namespace Atom.ECS
         {
             if (all.Count == 0)
             {
-                foreach (var current in aliveEntities)
+                foreach (var current in Entities)
                 {
                     if (Matches(current, all, any, none))
                     {

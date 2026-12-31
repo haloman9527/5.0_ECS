@@ -1,0 +1,14 @@
+{
+    "name": "Atom.ECS.Editor",
+    "references": [
+        "Atom.ECS"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

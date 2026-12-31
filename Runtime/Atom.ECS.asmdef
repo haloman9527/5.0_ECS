@@ -1,0 +1,10 @@
+{
+    "name": "Atom.ECS",
+    "references": [],
+    "includePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

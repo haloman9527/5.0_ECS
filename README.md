@@ -1,6 +1,25 @@
 # Atom.ECS
 
-面向 Unity 的单线程 ECS。World 持有实体、按类型连续存储的组件池和托管引用。每个 World 自动创建一个 Singleton。系统按添加顺序执行，World.ForEach 在当前线程同步调用。
+核心面向 .NET Standard 2.1，使用 C# 9 和标准库，运行时无需 Unity、Atom.Lib 或第三方包。每个 World 自动创建一个 Singleton。系统按添加顺序执行，World.ForEach 在当前线程同步调用。
+
+业务系统直接实现 `ISystem.Execute()`，按需在业务层判断是否运行。`Systems` 禁止继承，通过 `Add` 组合系统，按添加顺序执行，异常默认向上传播。`Clear()` 递归清空嵌套组，当前回调返回后停止已清空组的后续调度。其他增删操作请放在调度之外。
+
+## 独立构建
+
+在本仓库根目录执行以下命令。独立验证程序使用 .NET 10 SDK，核心库可以由支持 .NET Standard 2.1 的宿主引用。
+
+~~~sh
+dotnet build DotNet~/Atom.ECS.csproj -c Release
+dotnet run --project DotNet~/Tests -c Release
+dotnet pack DotNet~/Atom.ECS.csproj -c Release
+~~~
+
+业务项目可通过 ProjectReference 引用 DotNet~/Atom.ECS.csproj，或从 DotNet~/bin/Release 安装本地 NuGet 包。仅复制源码时保留 Runtime 和 DotNet~ 的相对路径，打包时同时保留 README.md 和 LICENSE。Unity 会忽略以波浪号结尾的目录。
+
+- Runtime 中的 Atom.ECS.asmdef 禁用引擎引用，与 .NET 项目共用同一份核心源码。
+- Atom.ECS.Unity 包含 Modules 中的 Unity 变换组件、预设转换和 Example 示例。使用这些组件的 Unity 自定义程序集需要同时引用 Atom.ECS 和 Atom.ECS.Unity。Editor 中的查询生成器仅供编辑器使用。
+- 每个 World 由单一线程读写。不同线程可以分别创建、运行和释放各自的 World。注册表提供 AllWorlds 快照，不能据此跨线程读写其他线程的 World。统一释放前先停止所有工作线程，含 Unity API 的回调仍遵守 Unity 线程约束。
+- 实体和组件保存在托管数组中。组件池按每页 256 个槽位分配稀疏索引，删除后保留容量供复用。首次创建、扩容或首次访问索引页会分配内存。
 
 ## 定义组件和查询
 
@@ -15,7 +34,7 @@ public struct Name : IManagedComponent<string>
 }
 ```
 
-类型表在首次访问时建立，最多容纳 1022 种组件和 Entity。类型编号由静态构造函数一次分配。类型 ID 仅在当前运行期间有效。
+组件必须是无托管字段的结构体。首次使用时按类型注册，支持封闭泛型，最多容纳 1022 种组件和 Entity。类型编号与首次访问顺序有关，仅在当前进程内有效，不可写入存档或网络协议。已移除原生容器的大小和对齐元数据。
 
 ```csharp
 using var world = new World();
@@ -41,7 +60,7 @@ Entity 由 WorldId、Index、Generation 组成，占 12 字节。默认值 Entit
 
 - 跨帧引用、命中去重和托管组件 Owner 都保存完整 Entity。Index 仅用于定位，不能代表创建顺序。收到外部标识时先匹配 WorldId，再用 `world.TryGetEntity(index, generation, out var entity)` 精确解析。
 - 删除时将稠密数组末尾元素搬到空位，修正映射并递增代际。移除通知完成后才将槽位放回 FIFO 队列，代际达到 uint.MaxValue 后永久退役。过期句柄、延迟命令和托管组件副本均不能操作复用槽位的新实体。
-- World.Entities 是借用的只读视图，结构变更后重新获取。需持有独立快照时用 CopyAllEntities，调用方负责释放目标列表。遍历顺序不稳定。
+- `World.Entities` 和 `world.GetEntities<T>()` 返回借用的 `ReadOnlySpan<Entity>`，结构变更后重新获取。需要独立快照时用 `CopyAllEntities` 或 `CopyEntities<T>` 写入可复用的 `List<Entity>`。遍历顺序不稳定。
 - 调试器支持按 Index 或 Index:Generation 搜索。控制台销毁命令需要三个参数，例如 DestroyEntity 1 5 2。实体标识仅在当前运行期有效。
 
 ## 结构变更与生命周期
@@ -54,9 +73,23 @@ Entity 由 WorldId、Index、Generation 组成，占 12 字节。默认值 Entit
 
 ## 日志与验证
 
-通过构造函数注入 Atom.ILogger，例如 `new World(logger)`。每个 World 保留自己的只读 Logger，未传入时静默运行，日志对象由调用方管理。项目入口 GameNode 从启动模块取得 ILogger 并传给 GameWorld，独立示例注入 SampleLogger。编辑器和开发构建记录组件数量和 World 生命周期，日志前缀统一为 [Atom.ECS]。组件访问和查询循环不写日志。
+通过构造函数注入 Atom.ECS.IEcsLogger，例如 `new World(logger)`。每个 World 保留自己的只读 Logger，未传入时静默运行，日志对象由调用方管理。项目入口 GameNode 从启动模块取得 IEcsLogger 并传给 GameWorld，独立示例注入 SampleLogger。Debug 和开发构建记录组件数量和 World 生命周期，日志前缀统一为 [Atom.ECS]。组件访问和查询循环不写日志。
 
 修改 QueryGenerator 后执行 Unity 菜单 Tools/Atom/ECS/生成查询代码，提交生成的四个源码文件。生成器按组件数量生成通用重载，运行时由 QueryBuilder 解析条件并匹配实体。Player 不依赖生成器。项目 EditMode 测试选择 AtomEcsTests，性能测试选择 AtomEcsBenchmarks。后者记录 1 万和 10 万实体的计时及当前线程托管分配。
+
+## 纯 .NET 存储重构的验证
+
+Unity 6000.3.22f1，Windows 编辑器 EditMode，启用图形设备。10 万实体全部命中时的查询耗时中位数如下，单位为毫秒。两组基准均使用代际句柄。
+
+| 操作 | Unity Native 容器 | 托管数组与分页索引 |
+|---|---:|---:|
+| 单组件 | 0.7274 | 0.1352 |
+| 双组件 | 2.1738 | 0.7157 |
+| 六组件 | 7.9271 | 2.3018 |
+| 随机增删 | 22.1195 | 10.6705 |
+| 命令记录与回放 | 8.2640 | 6.7852 |
+
+当前 Unity 编辑器的线程分配计数器在首次扩容时也返回零，因此下方历史记录中的 0 B 无法证明零分配。独立 .NET 测试单独验证 10 万实体预热后创建和销毁的当前线程分配。以上编辑器耗时不代表 IL2CPP 或服务器性能。
 
 ## 代际重构前的历史性能基线
 
@@ -75,7 +108,7 @@ Unity 6000.3.22f1，Windows 编辑器 EditMode，批处理关闭图形设备。�
 
 以上来自同机两次无图形基准，后续复用销毁通知列表和补充日志诊断后另行运行了带图形的回归测试。预热后各查询和命令记录与回放的当前线程托管分配均为 0 B。计数使用 GC.GetAllocatedBytesForCurrentThread，未计入原生内存、其他线程和首次初始化。实际 Player 性能需要在目标设备复测。
 
-## Index + Generation 性能对比
+## 历史基线 · Index + Generation 性能对比
 
 Unity 6000.3.22f1，Windows 编辑器 EditMode，启用图形设备。同机对比重构前后 10 万次操作的耗时中位数，单位为毫秒。组件查询按 10 万实体全部命中计。上节历史基线的图形配置不同，请在本表内比较。
 

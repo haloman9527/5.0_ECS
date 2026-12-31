@@ -44,7 +44,7 @@
 
         public static void RemoveComponent<T>(this Entity entity) where T : unmanaged, IComponent
         {
-            RequireWorld(entity).RemoveComponent(entity, TypeCache<T>.TYPE);
+            RequireWorld(entity).RemoveComponent<T>(entity);
         }
 
         public static void SetRefValue<C, V>(this Entity entity, V value) where C : unmanaged, IManagedComponent<V> where V : class

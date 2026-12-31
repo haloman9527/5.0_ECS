@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Unity.Collections;
 
 namespace Atom.ECS
 {
@@ -12,9 +11,11 @@ namespace Atom.ECS
             public int DenseIndex;
         }
 
-        private NativeList<EntitySlot> slots = new NativeList<EntitySlot>(256, Allocator.Persistent);
-        private NativeList<Entity> aliveEntities = new NativeList<Entity>(256, Allocator.Persistent);
-        private NativeQueue<int> freeIndices = new NativeQueue<int>(Allocator.Persistent);
+        private EntitySlot[] slots = new EntitySlot[256];
+        private Entity[] aliveEntities = new Entity[256];
+        private int slotCount;
+        private int aliveCount;
+        private readonly Queue<int> freeIndices = new Queue<int>();
         private readonly Dictionary<uint, IComponentPool> componentPools = new Dictionary<uint, IComponentPool>();
         private readonly List<Entity> pendingDestroy = new List<Entity>();
         private int queryDepth;
@@ -23,27 +24,32 @@ namespace Atom.ECS
         private readonly List<TypeInfo> removedTypes = new List<TypeInfo>();
 
         // 借用只读视图，创建或销毁实体后必须重新获取。
-        public NativeArray<Entity>.ReadOnly Entities
+        public ReadOnlySpan<Entity> Entities
         {
             get
             {
                 ThrowIfDisposed();
-                return aliveEntities.AsArray().AsReadOnly();
+                return aliveEntities.AsSpan(0, aliveCount);
             }
         }
 
         public Entity CreateEntity()
         {
             RequireOutsideQuery(nameof(CreateEntity));
-            if (!freeIndices.TryDequeue(out int index))
+            int index;
+            if (freeIndices.Count != 0)
+                index = freeIndices.Dequeue();
+            else
             {
-                index = slots.Length;
-                slots.Add(new EntitySlot { Generation = 1, DenseIndex = -1 });
+                if (slotCount == slots.Length) Array.Resize(ref slots, checked(slotCount * 2));
+                index = slotCount++;
+                slots[index].Generation = 1;
             }
-            ref var slot = ref slots.ElementAt(index);
+            if (aliveCount == aliveEntities.Length) Array.Resize(ref aliveEntities, checked(aliveCount * 2));
+            ref var slot = ref slots[index];
             var entity = new Entity(Id, index, slot.Generation);
-            slot.DenseIndex = aliveEntities.Length;
-            aliveEntities.Add(entity);
+            slot.DenseIndex = aliveCount;
+            aliveEntities[aliveCount++] = entity;
             worldOperationListener?.OnCreateEntity(this, entity);
             return entity;
         }
@@ -51,7 +57,7 @@ namespace Atom.ECS
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public bool Valid(Entity entity)
         {
-            if (IsDisposed || entity.WorldId != Id || (uint)entity.Index >= (uint)slots.Length) return false;
+            if (IsDisposed || entity.WorldId != Id || (uint)entity.Index >= (uint)slotCount) return false;
             var slot = slots[entity.Index];
             return slot.DenseIndex >= 0 && slot.Generation == entity.Generation;
         }
@@ -77,11 +83,15 @@ namespace Atom.ECS
         // 交换删除只改变稠密列表位置，外部句柄的槽位保持不变。
         private bool ReleaseSlot(Entity entity)
         {
-            ref var slot = ref slots.ElementAt(entity.Index);
+            ref var slot = ref slots[entity.Index];
             int dense = slot.DenseIndex;
-            aliveEntities.RemoveAtSwapBack(dense);
-            if (dense < aliveEntities.Length)
-                slots.ElementAt(aliveEntities[dense].Index).DenseIndex = dense;
+            aliveCount--;
+            if (dense != aliveCount)
+            {
+                var moved = aliveEntities[aliveCount];
+                aliveEntities[dense] = moved;
+                slots[moved.Index].DenseIndex = dense;
+            }
             slot.DenseIndex = -1;
             // 永久退役耗尽的槽位，避免旧句柄因代际回绕重新有效。
             if (slot.Generation == uint.MaxValue) return false;
@@ -163,11 +173,12 @@ namespace Atom.ECS
         private void DisposeAllEntities()
         {
             pendingDestroy.Clear();
-            foreach (var pool in componentPools.Values) pool.Dispose();
             componentPools.Clear();
-            if (freeIndices.IsCreated) freeIndices.Dispose();
-            if (aliveEntities.IsCreated) aliveEntities.Dispose();
-            if (slots.IsCreated) slots.Dispose();
+            freeIndices.Clear();
+            freeIndices.TrimExcess();
+            aliveEntities = Array.Empty<Entity>();
+            slots = Array.Empty<EntitySlot>();
+            aliveCount = slotCount = 0;
         }
 
         private void ThrowIfDisposed()

@@ -16,9 +16,6 @@
 
 #endregion
 
-using System.Runtime.InteropServices;
-using Unity.Burst;
-
 namespace Atom.ECS.Examples
 {
     public struct CustomComponent : IComponent

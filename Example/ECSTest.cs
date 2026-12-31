@@ -37,7 +37,7 @@ namespace Atom.ECS.Examples
             world?.Dispose();
         }
 
-        [Sirenix.OdinInspector.Button]
+        [ContextMenu("运行 ECS 示例")]
         public void A()
         {
             if (world != null)
@@ -87,7 +87,7 @@ namespace Atom.ECS.Examples
 
     public class CustomWorld : World
     {
-        public CustomWorld(Atom.ILogger logger) : base(logger) { }
+        public CustomWorld(Atom.ECS.IEcsLogger logger) : base(logger) { }
 
         public readonly Systems logicSystems = new Systems();
     }

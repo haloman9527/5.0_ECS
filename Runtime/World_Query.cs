@@ -9,7 +9,7 @@ namespace Atom.ECS
             BeginQuery();
             try
             {
-                foreach (var current in aliveEntities) job.Execute(current);
+                foreach (var current in Entities) job.Execute(current);
             }
             finally
             {

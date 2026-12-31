@@ -1,43 +1,39 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace Atom.ECS
 {
-    public class Systems : ComponentSystem
+    public sealed class Systems : ISystem
     {
-        protected readonly List<ISystem> systems = new List<ISystem>();
+        private readonly List<ISystem> m_Systems = new List<ISystem>();
 
-        public virtual Systems Add(ISystem system)
+        public Systems Add(ISystem system)
         {
-            systems.Add(system);
+            m_Systems.Add(system);
             return this;
         }
 
         public void Remove(ISystem system)
         {
-            systems.Remove(system);
+            m_Systems.Remove(system);
         }
 
         public void Clear()
         {
-            for (var i = 0; i < systems.Count; i++)
+            for (var i = 0; i < m_Systems.Count; i++)
             {
-                var system = systems[i];
+                var system = m_Systems[i];
 
                 if (system is Systems nestedSystems)
                     nestedSystems.Clear();
             }
-            systems.Clear();
+            m_Systems.Clear();
         }
 
-        public override void Execute()
+        public void Execute()
         {
-            foreach (var system in systems)
-            {
-                if (system.Active)
-                {
-                    system.Execute();
-                }
-            }
+            // 回调可能清空当前组，每次推进前重新检查数量。
+            for (int i = 0; i < m_Systems.Count; i++)
+                m_Systems[i].Execute();
         }
     }
 }

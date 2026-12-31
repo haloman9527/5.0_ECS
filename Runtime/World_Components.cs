@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Unity.Collections;
 
 namespace Atom.ECS
 {
@@ -29,16 +28,19 @@ namespace Atom.ECS
             return CountComponent(TypeInfo<T>.Id);
         }
 
-        public void CopyEntities<T>(NativeList<Entity> results) where T : unmanaged, IComponent
+        public void CopyEntities<T>(List<Entity> results) where T : unmanaged, IComponent
         {
-            results.Clear();
-            GetPool(TypeInfo<T>.Id)?.CopyEntities(results);
+            CopyTo(GetEntities<T>(), results);
         }
 
-        public void CopyAllEntities(NativeList<Entity> results)
+        public void CopyAllEntities(List<Entity> results) => CopyTo(Entities, results);
+
+        private static void CopyTo(ReadOnlySpan<Entity> source, List<Entity> results)
         {
+            if (results == null) throw new ArgumentNullException(nameof(results));
             results.Clear();
-            foreach (var current in aliveEntities) results.Add(current);
+            if (results.Capacity < source.Length) results.Capacity = source.Length;
+            foreach (var current in source) results.Add(current);
         }
 
         public IComponent GetComponentBoxed(Entity entity, Type type)
@@ -48,9 +50,10 @@ namespace Atom.ECS
             return GetPool(typeId)?.GetBoxed(entity);
         }
 
-        public NativeArray<Entity> GetEntities<T>(Allocator allocator) where T : unmanaged, IComponent
+        public ReadOnlySpan<Entity> GetEntities<T>() where T : unmanaged, IComponent
         {
-            return GetEntitiesWith(TypeInfo<T>.Id, allocator);
+            ThrowIfDisposed();
+            return TryGetPool<T>(out var pool) ? pool.Entities : ReadOnlySpan<Entity>.Empty;
         }
 
         public bool HasComponent(Entity entity, uint typeId)
@@ -193,13 +196,6 @@ namespace Atom.ECS
         {
             return GetPool(typeId)?.Count ?? 0;
         }
-
-        internal NativeArray<Entity> GetEntitiesWith(uint typeId, Allocator allocator)
-        {
-            var pool = GetPool(typeId);
-            return pool != null ? pool.GetEntities(allocator) : default;
-        }
-
 
         public IReadOnlyList<Type> GetComponentTypes(Entity entity)
         {

@@ -20,7 +20,7 @@ using UnityEngine;
 
 namespace Atom.ECS.Examples
 {
-    public class CustomSystem : ComponentSystem
+    public class CustomSystem : ISystem
     {
         private World world;
 
@@ -29,7 +29,7 @@ namespace Atom.ECS.Examples
             this.world = world;
         }
 
-        public override void Execute()
+        public void Execute()
         {
             world.ForEach((Entity e, ref CustomComponent c) => { world.Logger?.Debug($"[Atom.ECS] {c.num}"); });
             
